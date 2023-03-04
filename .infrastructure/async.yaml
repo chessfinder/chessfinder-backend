@@ -1,0 +1,124 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Parameters:
+  TheStackName:
+    Type: String
+    Description: The name of the stack
+
+  ChessfinderLambdaRoleArn:
+    Type: String
+    Description: Lambda role for basic execution and permissions
+
+  ChessfinderSearchCoreFunctionName:
+    Type: String
+    Description: Lambda function for searching
+  
+  ChessDotComUrl:
+    Type: String
+    Description: URL for chess.com API
+  
+  DownloadsTableName:
+    Type: String
+    Description: DynamoDB table for downloads
+  
+  ArchivesTableName:
+    Type: String
+    Description: DynamoDB table for archives
+  
+  GamesTableName:
+    Type: String
+    Description: DynamoDB table for games 
+  
+  GamesByEndTimestampIndexName:
+    Type: String
+    Description: DynamoDB index for games by end timestamp
+
+  SearchesTableName:
+    Type: String
+    Description: DynamoDB table for searches
+
+  DownloadInfoExpiresInSeconds:
+    Type: String
+    Description: TTL for download info
+  
+  SearchInfoExpiresInSeconds:
+    Type: String
+    Description: TTL for search info
+    
+  DownloadGamesQueueArn:
+    Type: String
+  
+  SearchBoardQueueArn:
+    Type: String
+  
+Resources:
+  DownloadGamesLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/${TheStackName}/DownloadGames"
+      RetentionInDays: 7
+    
+  DownloadGamesFunction:
+    Properties:
+      FunctionName: !Sub ${TheStackName}-DownloadGames
+      MemorySize: 256
+      Events:
+        DownloadGamesCommand:
+          Properties:
+            Queue: !Ref DownloadGamesQueueArn
+            BatchSize: 10
+          Type: SQS
+      Timeout: 900
+      Architectures: ["arm64"]
+      Runtime: "provided.al2"
+      CodeUri: ../src_go/download/process/process.zip
+      Handler: bootstrap
+      Environment:
+        Variables:
+          THE_STACK_NAME: !Ref TheStackName
+          CHESS_DOT_COM_URL: !Ref ChessDotComUrl
+          DOWNLOADS_TABLE_NAME: !Ref DownloadsTableName
+          ARCHIVES_TABLE_NAME: !Ref ArchivesTableName
+          GAMES_TABLE_NAME: !Ref GamesTableName
+          DOWNLOAD_INFO_EXPIRES_IN_SECONDS: !Ref DownloadInfoExpiresInSeconds
+          GAMES_BY_END_TIMESTAMP_INDEX_NAME: !Ref GamesByEndTimestampIndexName
+      Role: !Ref ChessfinderLambdaRoleArn
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: !Ref DownloadGamesLogs
+      ReservedConcurrentExecutions: 5
+    Type: AWS::Serverless::Function
+
+  SearchBoardLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/${TheStackName}/SearchBoard"
+      RetentionInDays: 7
+  
+  SearchBoardFunction:
+    Properties:
+      FunctionName: !Sub ${TheStackName}-SearchBoard
+      MemorySize: 2048
+      Events:
+        SearchBoardCommand:
+          Properties:
+            Queue: !Ref SearchBoardQueueArn
+            BatchSize: 1
+          Type: SQS
+      Timeout: 900
+      Architectures: ["x86_64"]
+      Runtime: "provided.al2"
+      CodeUri: ../src_go/search/process/process.zip
+      Handler: bootstrap
+      Environment:
+        Variables:
+          SEARCHES_TABLE_NAME: !Ref SearchesTableName
+          CHESSFINDER_SEARCH_CORE_FUNCTION_NAME: !Ref ChessfinderSearchCoreFunctionName
+          GAMES_TABLE_NAME: !Ref GamesTableName
+          SEARCH_INFO_EXPIRES_IN_SECONDS: !Ref SearchInfoExpiresInSeconds
+      Role: !Ref ChessfinderLambdaRoleArn
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: !Ref SearchBoardLogs
+      ReservedConcurrentExecutions: 5
+    Type: AWS::Serverless::Function

@@ -1,0 +1,143 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Chessfinder - application for finding chessgame having only partial information about the game.
+
+Parameters:
+  EnvType:
+    Type: String
+    Default: QA
+    AllowedValues:
+      - QA
+      - PROD
+    Description: Enter QA or PROD. Default is QA.
+  
+  ChessfinderZoneFileId:
+    Type: String
+    Description: Enter HostedZoneId.
+
+Conditions:
+  IsProd: 
+    Fn::Equals: 
+      - Ref: EnvType
+      - PROD
+
+Resources:
+  ChessfinderCertificate: # don not put in a separate file, it won't work
+    Type: "AWS::CertificateManager::Certificate"
+    Properties: 
+      DomainName: !If [IsProd, "api.chessfinder.org", "api-qa.chessfinder.org"]
+      ValidationMethod: DNS
+      DomainValidationOptions: 
+        - DomainName: !If [IsProd, "api.chessfinder.org", "api-qa.chessfinder.org"]
+          HostedZoneId: !Ref ChessfinderZoneFileId
+
+  Roles:
+    Type: AWS::Serverless::Application
+    Properties:
+      Location: .infrastructure/role.yaml
+      Parameters:
+        TheStackName: !Ref AWS::StackName
+
+  DynamoDB:
+    Type: AWS::Serverless::Application
+    Properties:
+      Location: .infrastructure/db.yaml
+      Parameters:
+        TheStackName: !Ref AWS::StackName
+
+  SQS:
+    Type: AWS::Serverless::Application
+    Properties:
+      Location: .infrastructure/queue.yaml
+      Parameters:
+        TheStackName: !Ref AWS::StackName
+
+  Notifications:
+    Type: AWS::Serverless::Application
+    Properties:
+      Location: .infrastructure/notification.yaml
+      Parameters:
+        TheStackName: !Ref AWS::StackName
+  
+  Notifiers:
+    Type: AWS::Serverless::Application
+    Properties:
+      Location: .infrastructure/notifier.yaml
+      Parameters:
+        TheStackName: !Ref AWS::StackName
+        ChessfinderLambdaRoleArn: !GetAtt Roles.Outputs.RoleForChessfinderLambdaArn
+        NotificationQueueArn: !GetAtt Notifications.Outputs.NotificationQueueArn
+        NotificationTopicArn: !GetAtt Notifications.Outputs.NotificationTopicArn      
+
+  Core:
+    Type: AWS::Serverless::Application
+    Properties:
+      Location: .infrastructure/core.yaml
+      Parameters:
+        TheStackName: !Ref AWS::StackName
+        ChessfinderLambdaRoleArn: !GetAtt Roles.Outputs.RoleForChessfinderLambdaArn
+    DependsOn: 
+      - Roles
+      - DynamoDB
+      - SQS
+  
+  Async:
+    Type: AWS::Serverless::Application
+    Properties:
+      Location: .infrastructure/async.yaml
+      Parameters:
+        TheStackName: !Ref AWS::StackName
+        ChessfinderLambdaRoleArn: !GetAtt Roles.Outputs.RoleForChessfinderLambdaArn
+        ChessfinderSearchCoreFunctionName: !GetAtt Core.Outputs.ChessfinderSearchCoreFunctionName
+        DownloadGamesQueueArn: !GetAtt SQS.Outputs.DownloadGamesQueueArn
+        SearchBoardQueueArn: !GetAtt SQS.Outputs.SearchBoardQueueArn
+        DownloadsTableName: !GetAtt DynamoDB.Outputs.DownloadsTableName
+        ArchivesTableName: !GetAtt DynamoDB.Outputs.ArchivesTableName
+        GamesTableName: !GetAtt DynamoDB.Outputs.GamesTableName
+        GamesByEndTimestampIndexName: !GetAtt DynamoDB.Outputs.GamesByEndTimestampIndexName
+        SearchesTableName: !GetAtt DynamoDB.Outputs.SearchesTableName
+        ChessDotComUrl: "https://api.chess.com"
+        DownloadInfoExpiresInSeconds: 900
+        SearchInfoExpiresInSeconds: 900
+    DependsOn: 
+      - Roles
+      - DynamoDB
+      - SQS
+        
+  Api:
+    Type: AWS::Serverless::Application
+    Properties:
+      Location: .infrastructure/api.yaml
+      Parameters:
+        TheStackName: !Ref AWS::StackName
+        ChessfinderCertificateArn: !Ref ChessfinderCertificate
+        ChessfinderApiDomainName: !If [IsProd, "api.chessfinder.org", "api-qa.chessfinder.org"]
+        ChessfinderLambdaRoleArn: !GetAtt Roles.Outputs.RoleForChessfinderLambdaArn
+        ChessfinderValidationCoreFunctionName: !GetAtt Core.Outputs.ChessfinderValidationCoreFunctionName
+        DownloadGamesQueueUrl: !GetAtt SQS.Outputs.DownloadGamesQueueUrl
+        SearchBoardQueueUrl: !GetAtt SQS.Outputs.SearchBoardQueueUrl
+        DownloadsTableName: !GetAtt DynamoDB.Outputs.DownloadsTableName
+        UsersTableName: !GetAtt DynamoDB.Outputs.UsersTableName
+        ArchivesTableName: !GetAtt DynamoDB.Outputs.ArchivesTableName
+        SearchesTableName: !GetAtt DynamoDB.Outputs.SearchesTableName
+        ChessDotComUrl: "https://api.chess.com"
+        DownloadInfoExpiresInSeconds: 900
+        SearchInfoExpiresInSeconds: 900
+    DependsOn: 
+      - ChessfinderCertificate
+      - Roles
+      - DynamoDB
+      - SQS
+  
+  ChessfinderDomainRecord: # don not put in a separate file, it won't work
+    Type: AWS::Route53::RecordSet
+    Properties:
+      Name: !If [IsProd, "api.chessfinder.org", "api-qa.chessfinder.org"]
+      HostedZoneId: !Ref ChessfinderZoneFileId
+      Type: A
+      AliasTarget:
+        DNSName: !GetAtt Api.Outputs.ChessfinderApiRegionalDomainName
+        HostedZoneId: !GetAtt Api.Outputs.ChessfinderApiRegionalHostedZoneId
+        EvaluateTargetHealth: false
+    DependsOn: Api
