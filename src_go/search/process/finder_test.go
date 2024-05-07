@@ -52,10 +52,11 @@ var awsConfig = aws.Config{
 }
 
 var finder = BoardFinder{
-	searchesTableName: "chessfinder_dynamodb-searches",
-	gamesTableName:    "chessfinder_dynamodb-games",
-	searcher:          mockedBoardSearcher,
-	awsConfig:         &awsConfig,
+	searchesTableName:    "chessfinder_dynamodb-searches",
+	gamesTableName:       "chessfinder_dynamodb-games",
+	searcher:             mockedBoardSearcher,
+	notificationTopicArn: "arn:aws:sns:us-east-1:000000000000:chessfinder_notification-Notifications.fifo",
+	awsConfig:            &awsConfig,
 }
 
 var awsSession = session.Must(session.NewSession(&awsConfig))

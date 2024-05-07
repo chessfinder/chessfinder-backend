@@ -30,10 +30,12 @@ var awsConfig = aws.Config{
 
 var downloader = GameDownloader{
 	chessDotComUrl:               "http://0.0.0.0:18443",
+	notificationTopicArn:         "arn:aws:sns:us-east-1:000000000000:chessfinder_notification-Notifications.fifo",
 	downloadsTableName:           "chessfinder_dynamodb-downloads",
 	archivesTableName:            "chessfinder_dynamodb-archives",
 	gamesTableName:               "chessfinder_dynamodb-games",
 	gamesByEndTimestampIndexName: "chessfinder_dynamodb-gamesByEndTimestamp",
+	metricsNamespace:             "chessfinder",
 	downloadInfoExpiresIn:        24 * time.Hour,
 	awsConfig:                    &awsConfig,
 }

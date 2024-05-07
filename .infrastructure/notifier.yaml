@@ -11,60 +11,8 @@ Parameters:
   NotificationQueueArn:
     Type: String
     Description: The ARN of the queue that receives the notifications
-  NotificationTopicArn:
-    Type: String
-    Description: The ARN of the topic that sends the notifications
 
 Resources:
-  ProfileIsNotFound:
-    Type: AWS::CloudWatch::Alarm
-    Properties:
-      ActionsEnabled: true
-      AlarmActions: 
-        - !Ref NotificationTopicArn
-      AlarmDescription: 'Profile not found in chess.com'
-      AlarmName: !Sub "${TheStackName}-ProfileIsNotFound"
-      ComparisonOperator: 'GreaterThanThreshold'
-      DatapointsToAlarm: 2
-      Dimensions: 
-        - Name: Action
-          Value: GetProfile
-        - Name: StatusCode
-          Value: 404
-      EvaluationPeriods: 3
-      MetricName: ChessDotComMeter
-      Namespace: !Ref TheStackName
-      OKActions: 
-        - !Ref NotificationTopicArn
-      Period: 60
-      Statistic: Sum
-      Threshold: 1
-      TreatMissingData: 'notBreaching'
-      Unit: Count
-
-  ProfileIsSearched:
-    Type: AWS::CloudWatch::Alarm
-    Properties:
-      ActionsEnabled: true
-      AlarmActions: 
-        - !Ref NotificationTopicArn
-      AlarmDescription: 'Profile checked in chess.com'
-      AlarmName: !Sub "${TheStackName}-ProfileIsSearched"
-      ComparisonOperator: 'GreaterThanThreshold'
-      DatapointsToAlarm: 1
-      Dimensions: 
-        - Name: Action
-          Value: GetProfile
-      EvaluationPeriods: 1
-      MetricName: ChessDotComMeter
-      Namespace: !Ref TheStackName
-      OKActions: 
-        - !Ref NotificationTopicArn
-      Period: 60
-      Statistic: Sum
-      Threshold: 1
-      TreatMissingData: 'notBreaching'
-      Unit: Count
 
   TelegramBotApiKey:
     Type: AWS::SSM::Parameter

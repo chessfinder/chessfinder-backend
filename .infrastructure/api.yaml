@@ -5,6 +5,9 @@ Parameters:
     Type: String
     Description: The name of the stack
 
+  NotificationTopicArn:
+    Type: String
+
   ChessfinderApiDomainName:
     Type: String
 
@@ -147,6 +150,7 @@ Resources:
           USERS_TABLE_NAME: !Ref UsersTableName
           ARCHIVES_TABLE_NAME: !Ref ArchivesTableName
           DOWNLOAD_INFO_EXPIRES_IN_SECONDS: !Ref DownloadInfoExpiresInSeconds
+          NOTIFICATION_TOPIC_ARN: !Ref NotificationTopicArn
       Role: !Ref ChessfinderLambdaRoleArn
       LoggingConfig:
         LogFormat: JSON

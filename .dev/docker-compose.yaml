@@ -32,7 +32,7 @@ services:
     environment:
       - DEBUG=1
       - EAGER_SERVICE_LOADING=1
-      - SERVICES=sqs,secretsmanager,dynamodb,lambda,iam,cloudformation
+      - SERVICES=sqs,secretsmanager,dynamodb,lambda,iam,cloudformation,cloudwatch,sns
       # - LS_LOG=trace-internal
       # - DOCKER_HOST=unix:///var/run/docker.sock
     volumes:

@@ -29,7 +29,7 @@ func Test_when_notifier_gets_ALARM_sends_it_to_the_alarm_topic_as_attention_need
 	insightAlarmName := "insight1"
 	alarmDescription := "very important alarm"
 
-	messageText := fmt.Sprintf(`🧨☠️🚨 %s 🤬💩🍆\n%s`,
+	messageText := fmt.Sprintf(`🚨 %s 🚨\n%s`,
 		insightAlarmName,
 		alarmDescription,
 	)
@@ -87,7 +87,7 @@ func Test_when_notifier_gets_OK_sends_it_to_the_alarm_topic_as_calming(t *testin
 	insightAlarmName := "insight1"
 	alarmDescription := "very important alarm"
 
-	messageText := fmt.Sprintf(`🏆🍾💰 %s 💚☕️🏖\n%s`,
+	messageText := fmt.Sprintf(`💚 %s 💚\n%s`,
 		insightAlarmName,
 		alarmDescription,
 	)
@@ -181,7 +181,7 @@ func Test_when_notifier_gets_Job_notification_sends_it_to_the_job_topic(t *testi
 			MessageAttributes: map[string]events.SQSMessageAttribute{
 				"NotificationType": {
 					DataType:    "String",
-					StringValue: aws.String("Job"),
+					StringValue: aws.String("Application"),
 				},
 			},
 		}

@@ -46,6 +46,7 @@ var registrar = SearchRegistrar{
 	downloadsTableName:  "chessfinder_dynamodb-downloads",
 	searchesTableName:   "chessfinder_dynamodb-searches",
 	searchBoardQueueUrl: "http://localhost:4566/000000000000/chessfinder_sqs-SearchBoard.fifo",
+	metricsNamespace:    "chessfinder",
 	searchInfoExpiresIn: 24 * time.Hour,
 	awsConfig:           &awsConfig,
 }

@@ -43,7 +43,7 @@ func (notifier *Notifier) ProcessSingle(
 		return
 	}
 
-	if *notificationType.StringValue == "Job" {
+	if *notificationType.StringValue == "Application" {
 		notifier.handleNotification(message, logger)
 		return
 	}
@@ -146,11 +146,11 @@ func (notifier *Notifier) handleAlarm(message *events.SQSMessage, logger *zap.Lo
 	var messageSuffix string
 
 	if snsNotification.NewStateValue == "OK" {
-		messagePrefix = "🏆🍾💰"
-		messageSuffix = "💚☕️🏖"
+		messagePrefix = "💚"
+		messageSuffix = "💚"
 	} else {
-		messagePrefix = "🧨☠️🚨"
-		messageSuffix = "🤬💩🍆"
+		messagePrefix = "🚨"
+		messageSuffix = "🚨"
 	}
 
 	messageText := messagePrefix + " " + snsNotification.AlarmName + " " + messageSuffix + "\n" + snsNotification.AlarmDescription

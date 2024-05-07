@@ -60,7 +60,7 @@ func (checker *SearchResultChecker) Check(event *events.APIGatewayV2HTTPRequest)
 	}
 
 	if searchRecordCandidate == nil {
-		logger.Error("no search search found!")
+		logger.Error("no search found!")
 		err = SearchNotFound(searchId)
 		return
 	}

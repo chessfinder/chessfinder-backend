@@ -52,6 +52,11 @@ func main() {
 		panic(errors.New("THE_STACK_NAME is missing"))
 	}
 
+	notificationTopicArn, notificationTopicArnExists := os.LookupEnv("NOTIFICATION_TOPIC_ARN")
+	if !notificationTopicArnExists {
+		panic(errors.New("NOTIFICATION_TOPIC_ARN is missing"))
+	}
+
 	awsRegion, awsRegionExists := os.LookupEnv("AWS_REGION")
 	if !awsRegionExists {
 		panic(errors.New("AWS_REGION is missing"))
@@ -65,6 +70,7 @@ func main() {
 		chessDotComUrl:        chessDotComUrl,
 		metricsNamespace:      theStackName,
 		downloadInfoExpiresIn: downloadInfoExpiresIn,
+		notificationTopicArn:  notificationTopicArn,
 		awsConfig: &aws.Config{
 			Region: &awsRegion,
 		},

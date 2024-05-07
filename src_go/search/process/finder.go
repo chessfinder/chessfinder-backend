@@ -12,6 +12,7 @@ import (
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/games"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/searches"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/logging"
+	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/notification"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/queue"
 	"go.uber.org/zap"
 )
@@ -20,11 +21,12 @@ const MaxGamesPerRequest = 500
 const StopSearchIfFound = 10
 
 type BoardFinder struct {
-	searchesTableName   string
-	gamesTableName      string
-	searchInfoExpiresIn time.Duration
-	awsConfig           *aws.Config
-	searcher            BoardSearcher
+	searchesTableName    string
+	gamesTableName       string
+	notificationTopicArn string
+	searchInfoExpiresIn  time.Duration
+	awsConfig            *aws.Config
+	searcher             BoardSearcher
 }
 
 func (finder *BoardFinder) Find(commands events.SQSEvent) (events.SQSEventResponse, error) {
@@ -45,6 +47,13 @@ func (finder *BoardFinder) ProcessSingle(
 		return
 	}
 	dynamodbClient := dynamodb.New(awsSession)
+	postman := notification.NewPostman(awsSession, finder.notificationTopicArn)
+
+	defer func() {
+		if err != nil {
+			postman.SendNotification(message.MessageId, err.Error())
+		}
+	}()
 
 	command := queue.SearchBoardCommand{}
 	err = json.Unmarshal([]byte(message.Body), &command)

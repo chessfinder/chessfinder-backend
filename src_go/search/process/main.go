@@ -11,6 +11,11 @@ import (
 
 func main() {
 
+	notificationTopicArn, notificationTopicArnExists := os.LookupEnv("NOTIFICATION_TOPIC_ARN")
+	if !notificationTopicArnExists {
+		panic(errors.New("NOTIFICATION_TOPIC_ARN is missing"))
+	}
+
 	gamesTableName, gamesTableNameExists := os.LookupEnv("GAMES_TABLE_NAME")
 	if !gamesTableNameExists {
 		panic(errors.New("GAMES_TABLE_NAME is missing"))
@@ -46,10 +51,11 @@ func main() {
 	}
 
 	finder := BoardFinder{
-		searchesTableName:   searchesTableName,
-		gamesTableName:      gamesTableName,
-		searchInfoExpiresIn: searchInfoExpiresIn,
-		awsConfig:           awsConfig,
+		searchesTableName:    searchesTableName,
+		gamesTableName:       gamesTableName,
+		searchInfoExpiresIn:  searchInfoExpiresIn,
+		awsConfig:            awsConfig,
+		notificationTopicArn: notificationTopicArn,
 		searcher: DelegatedBoardSearcher{
 			FunctionName: chessfinderSearchCoreFunctionName,
 			AwsConfig:    awsConfig,

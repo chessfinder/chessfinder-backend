@@ -31,12 +31,16 @@ var awsConfig = aws.Config{
 	DisableSSL: aws.Bool(true),
 }
 
+var notificationQueueUrl = "http://localhost:4566/000000000000/chessfinder_notification-Notifications.fifo"
+
 var downloader = ArchiveDownloader{
 	downloadGamesQueueUrl: "http://localhost:4566/000000000000/chessfinder_sqs-DownloadGames.fifo",
 	chessDotComUrl:        "http://0.0.0.0:18443",
 	usersTableName:        "chessfinder_dynamodb-users",
 	archivesTableName:     "chessfinder_dynamodb-archives",
 	downloadsTableName:    "chessfinder_dynamodb-downloads",
+	notificationTopicArn:  "arn:aws:sns:us-east-1:000000000000:chessfinder_notification-Notifications.fifo",
+	metricsNamespace:      "chessfinder",
 	downloadInfoExpiresIn: 24 * time.Hour,
 	awsConfig:             &awsConfig,
 }
@@ -44,7 +48,7 @@ var downloader = ArchiveDownloader{
 var awsSession = session.Must(session.NewSession(&awsConfig))
 
 var dynamodbClient = dynamodb.New(awsSession)
-var svc = sqs.New(awsSession)
+var sqsClient = sqs.New(awsSession)
 
 var wiremockClient = wiremock.NewClient("http://0.0.0.0:18443")
 
@@ -125,6 +129,8 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_archives_fo
 	err = wiremockClient.StubFor(getArchivesStub)
 	assert.NoError(t, err)
 
+	requestId := uuid.New().String()
+
 	event := events.APIGatewayV2HTTPRequest{
 		Body: fmt.Sprintf(`{"username":"%v", "platform": "CHESS_DOT_COM"}`, username),
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
@@ -132,6 +138,7 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_archives_fo
 				Method: "POST",
 				Path:   "/api/faster/game",
 			},
+			RequestID: requestId,
 		},
 	}
 
@@ -237,7 +244,7 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_archives_fo
 
 	assert.Equal(t, expectedArchive_2021_12, *archive_2021_12, fmt.Sprintf("Archive %v is not present in %v table!", archiveId_2021_12, downloader.archivesTableName))
 
-	lastThreeCommands, err := queue.GetLastNCommands(svc, downloader.downloadGamesQueueUrl, 3)
+	lastThreeCommands, err := queue.GetLastNCommands(sqsClient, downloader.downloadGamesQueueUrl, 3)
 	assert.NoError(t, err)
 
 	actualCommands := make([]queue.DownloadGamesCommand, len(lastThreeCommands))
@@ -282,6 +289,18 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_archives_fo
 	}
 
 	assert.Equal(t, expectedCommands, actualCommands, "Commands are not equal!")
+
+	lastNCommandsFromNotificationQueue, err := queue.GetLastNCommands(sqsClient, notificationQueueUrl, 1)
+	assert.NoError(t, err)
+
+	expectedNotification := fmt.Sprintf(
+		`{"requestId":"%s","message":"download games for %s"}`,
+		requestId,
+		username,
+	)
+	actualNotification := lastNCommandsFromNotificationQueue[0].Body
+
+	assert.Equal(t, expectedNotification, *actualNotification)
 
 }
 
@@ -397,6 +416,8 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_archives_as
 	err = wiremockClient.StubFor(getArchivesStub)
 	assert.NoError(t, err)
 
+	requestId := uuid.New().String()
+
 	event := events.APIGatewayV2HTTPRequest{
 		Body: fmt.Sprintf(`{"username":"%v", "platform": "CHESS_DOT_COM"}`, username),
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
@@ -404,6 +425,7 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_archives_as
 				Method: "POST",
 				Path:   "/api/faster/game",
 			},
+			RequestID: requestId,
 		},
 	}
 
@@ -500,7 +522,7 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_archives_as
 
 	assert.Equal(t, expectedArchive_2021_12, *actualArchive_2021_12, fmt.Sprintf("Archive %v is not present in %v table!", archiveId_2021_12, downloader.archivesTableName))
 
-	lastThreeCommands, err := queue.GetLastNCommands(svc, downloader.downloadGamesQueueUrl, 3)
+	lastThreeCommands, err := queue.GetLastNCommands(sqsClient, downloader.downloadGamesQueueUrl, 3)
 	assert.NoError(t, err)
 
 	actualCommands := make([]queue.DownloadGamesCommand, len(lastThreeCommands))
@@ -545,6 +567,19 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_archives_as
 	}
 
 	assert.Equal(t, expectedCommands, actualCommands, "Commands are not equal!")
+
+	lastNCommandsFromNotificationQueue, err := queue.GetLastNCommands(sqsClient, notificationQueueUrl, 1)
+	assert.NoError(t, err)
+
+	expectedNotification := fmt.Sprintf(
+		`{"requestId":"%s","message":"download games for %s"}`,
+		requestId,
+		username,
+	)
+	actualNotification := lastNCommandsFromNotificationQueue[0].Body
+
+	assert.Equal(t, expectedNotification, *actualNotification)
+
 }
 
 func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_archives_as_a_process_from_scratch_for_an_existing_user(t *testing.T) {
@@ -662,6 +697,8 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_archives_as
 	err = wiremockClient.StubFor(getArchivesStub)
 	assert.NoError(t, err)
 
+	requestId := uuid.New().String()
+
 	event := events.APIGatewayV2HTTPRequest{
 		Body: fmt.Sprintf(`{"username":"%v", "platform": "CHESS_DOT_COM"}`, username),
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
@@ -669,6 +706,7 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_archives_as
 				Method: "POST",
 				Path:   "/api/faster/game",
 			},
+			RequestID: requestId,
 		},
 	}
 
@@ -765,7 +803,7 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_archives_as
 
 	assert.Equal(t, expectedArchive_2021_12, *actualArchive_2021_12, fmt.Sprintf("Archive %v is not present in %v table!", archiveId_2021_12, downloader.archivesTableName))
 
-	lastThreeCommands, err := queue.GetLastNCommands(svc, downloader.downloadGamesQueueUrl, 3)
+	lastThreeCommands, err := queue.GetLastNCommands(sqsClient, downloader.downloadGamesQueueUrl, 3)
 	assert.NoError(t, err)
 
 	actualCommands := make([]queue.DownloadGamesCommand, len(lastThreeCommands))
@@ -810,6 +848,19 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_archives_as
 	}
 
 	assert.Equal(t, expectedCommands, actualCommands, "Commands are not equal!")
+
+	lastNCommandsFromNotificationQueue, err := queue.GetLastNCommands(sqsClient, notificationQueueUrl, 1)
+	assert.NoError(t, err)
+
+	expectedNotification := fmt.Sprintf(
+		`{"requestId":"%s","message":"download games for %s"}`,
+		requestId,
+		username,
+	)
+	actualNotification := lastNCommandsFromNotificationQueue[0].Body
+
+	assert.Equal(t, expectedNotification, *actualNotification)
+
 }
 
 func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_missing_archives_as_continuation_for_the_previous_downloading_process(t *testing.T) {
@@ -881,6 +932,8 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_missing_arc
 	err = wiremockClient.StubFor(getArchivesStub)
 	assert.NoError(t, err)
 
+	requestId := uuid.New().String()
+
 	event := events.APIGatewayV2HTTPRequest{
 		Body: fmt.Sprintf(`{"username":"%v", "platform": "CHESS_DOT_COM"}`, username),
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
@@ -888,6 +941,7 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_missing_arc
 				Method: "POST",
 				Path:   "/api/faster/game",
 			},
+			RequestID: requestId,
 		},
 	}
 
@@ -987,7 +1041,7 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_missing_arc
 
 	assert.Equal(t, expectedArchive_2021_12, *archive_2021_12, fmt.Sprintf("Archive %v is not present in %v table!", archiveId_2021_12, downloader.archivesTableName))
 
-	lastThreeCommands, err := queue.GetLastNCommands(svc, downloader.downloadGamesQueueUrl, 3)
+	lastThreeCommands, err := queue.GetLastNCommands(sqsClient, downloader.downloadGamesQueueUrl, 3)
 	assert.NoError(t, err)
 
 	actualCommands := make([]queue.DownloadGamesCommand, len(lastThreeCommands))
@@ -1032,6 +1086,18 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_missing_arc
 	}
 
 	assert.Equal(t, expectedCommands, actualCommands, "Commands are not equal!")
+
+	lastNCommandsFromNotificationQueue, err := queue.GetLastNCommands(sqsClient, notificationQueueUrl, 1)
+	assert.NoError(t, err)
+
+	expectedNotification := fmt.Sprintf(
+		`{"requestId":"%s","message":"download games for %s"}`,
+		requestId,
+		username,
+	)
+	actualNotification := lastNCommandsFromNotificationQueue[0].Body
+
+	assert.Equal(t, expectedNotification, *actualNotification)
 
 }
 
@@ -1124,6 +1190,8 @@ func Test_ArchiveDownloader_should_return_id_of_the_previous_download_process_an
 	err = wiremockClient.StubFor(getArchivesStub)
 	assert.NoError(t, err)
 
+	requestId := uuid.New().String()
+
 	event := events.APIGatewayV2HTTPRequest{
 		Body: fmt.Sprintf(`{"username":"%v", "platform": "CHESS_DOT_COM"}`, username),
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
@@ -1131,6 +1199,7 @@ func Test_ArchiveDownloader_should_return_id_of_the_previous_download_process_an
 				Method: "POST",
 				Path:   "/api/faster/game",
 			},
+			RequestID: requestId,
 		},
 	}
 
@@ -1166,6 +1235,18 @@ func Test_ArchiveDownloader_should_return_id_of_the_previous_download_process_an
 	verifyGetArchivesStub, err := wiremockClient.Verify(getArchivesStub.Request(), 0)
 	assert.NoError(t, err)
 	assert.Equal(t, true, verifyGetArchivesStub, "Stub of getting archives was not called!")
+
+	lastNCommandsFromNotificationQueue, err := queue.GetLastNCommands(sqsClient, notificationQueueUrl, 1)
+	assert.NoError(t, err)
+
+	expectedNotification := fmt.Sprintf(
+		`{"requestId":"%s","message":"download games for %s"}`,
+		requestId,
+		username,
+	)
+	actualNotification := lastNCommandsFromNotificationQueue[0].Body
+
+	assert.Equal(t, expectedNotification, *actualNotification)
 
 }
 
@@ -1285,6 +1366,7 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_partially_downl
 	err = wiremockClient.StubFor(getArchivesStub)
 	assert.NoError(t, err)
 
+	requestId := uuid.New().String()
 	event := events.APIGatewayV2HTTPRequest{
 		Body: fmt.Sprintf(`{"username":"%v", "platform": "CHESS_DOT_COM"}`, username),
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
@@ -1292,6 +1374,7 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_partially_downl
 				Method: "POST",
 				Path:   "/api/faster/game",
 			},
+			RequestID: requestId,
 		},
 	}
 
@@ -1340,7 +1423,7 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_partially_downl
 
 	assert.Equal(t, expectedUser, *actualUserRecord)
 
-	lastTwoCommands, err := queue.GetLastNCommands(svc, downloader.downloadGamesQueueUrl, 2)
+	lastTwoCommands, err := queue.GetLastNCommands(sqsClient, downloader.downloadGamesQueueUrl, 2)
 	assert.NoError(t, err)
 
 	actualCommands := make([]queue.DownloadGamesCommand, len(lastTwoCommands))
@@ -1377,6 +1460,18 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_partially_downl
 
 	assert.Equal(t, expectedCommands, actualCommands, "Commands are not equal!")
 
+	lastNCommandsFromNotificationQueue, err := queue.GetLastNCommands(sqsClient, notificationQueueUrl, 1)
+	assert.NoError(t, err)
+
+	expectedNotification := fmt.Sprintf(
+		`{"requestId":"%s","message":"download games for %s"}`,
+		requestId,
+		username,
+	)
+	actualNotification := lastNCommandsFromNotificationQueue[0].Body
+
+	assert.Equal(t, expectedNotification, *actualNotification)
+
 }
 
 func Test_ArchiveDownloader_should_return_error_if_the_username_if_empty(t *testing.T) {
@@ -1389,6 +1484,8 @@ func Test_ArchiveDownloader_should_return_error_if_the_username_if_empty(t *test
 
 	username := ""
 
+	requestId := uuid.New().String()
+
 	event := events.APIGatewayV2HTTPRequest{
 		Body: fmt.Sprintf(`{"username":"%v", "platform": "CHESS_DOT_COM"}`, username),
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
@@ -1396,6 +1493,7 @@ func Test_ArchiveDownloader_should_return_error_if_the_username_if_empty(t *test
 				Method: "POST",
 				Path:   "/api/faster/game",
 			},
+			RequestID: requestId,
 		},
 	}
 
@@ -1405,6 +1503,19 @@ func Test_ArchiveDownloader_should_return_error_if_the_username_if_empty(t *test
 
 	assert.Equal(t, http.StatusUnprocessableEntity, actualResponse.StatusCode, "Response status code is not 422!")
 	assert.JSONEq(t, expectedResponseBody, actualResponse.Body, "Response body is not as expected!")
+
+	lastNCommandsFromNotificationQueue, err := queue.GetLastNCommands(sqsClient, notificationQueueUrl, 1)
+	assert.NoError(t, err)
+
+	expectedNotification := fmt.Sprintf(
+		`{"requestId":"%s","message":"download games for %s"}`,
+		requestId,
+		username,
+	)
+	actualNotification := lastNCommandsFromNotificationQueue[0].Body
+
+	assert.Equal(t, expectedNotification, *actualNotification)
+
 }
 
 func Test_ArchiveDownloader_should_return_error_if_user_is_not_found_in_chess_com(t *testing.T) {
@@ -1451,6 +1562,7 @@ func Test_ArchiveDownloader_should_return_error_if_user_is_not_found_in_chess_co
 	err = wiremockClient.StubFor(getArchivesStub)
 	assert.NoError(t, err)
 
+	requestId := uuid.New().String()
 	event := events.APIGatewayV2HTTPRequest{
 		Body: fmt.Sprintf(`{"username":"%v", "platform": "CHESS_DOT_COM"}`, username),
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
@@ -1458,6 +1570,7 @@ func Test_ArchiveDownloader_should_return_error_if_user_is_not_found_in_chess_co
 				Method: "POST",
 				Path:   "/api/faster/game",
 			},
+			RequestID: requestId,
 		},
 	}
 
@@ -1479,6 +1592,18 @@ func Test_ArchiveDownloader_should_return_error_if_user_is_not_found_in_chess_co
 	verifyGetArchivesStub, err := wiremockClient.Verify(getArchivesStub.Request(), 0)
 	assert.NoError(t, err)
 	assert.Equal(t, true, verifyGetArchivesStub, "Stub of getting archives was not called!")
+
+	lastNCommandsFromNotificationQueue, err := queue.GetLastNCommands(sqsClient, notificationQueueUrl, 1)
+	assert.NoError(t, err)
+
+	expectedNotification := fmt.Sprintf(
+		`{"requestId":"%s","message":"download games for %s"}`,
+		requestId,
+		username,
+	)
+	actualNotification := lastNCommandsFromNotificationQueue[0].Body
+
+	assert.Equal(t, expectedNotification, *actualNotification)
 
 }
 

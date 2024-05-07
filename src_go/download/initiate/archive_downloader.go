@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -21,6 +22,7 @@ import (
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/users"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/logging"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/metrics"
+	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/notification"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/queue"
 	"go.uber.org/zap"
 )
@@ -33,6 +35,7 @@ type ArchiveDownloader struct {
 	downloadsTableName    string
 	downloadGamesQueueUrl string
 	metricsNamespace      string
+	notificationTopicArn  string
 	downloadInfoExpiresIn time.Duration
 }
 
@@ -40,7 +43,8 @@ func (downloader *ArchiveDownloader) DownloadArchiveAndDistributeDownloadGameCom
 	event *events.APIGatewayV2HTTPRequest,
 ) (responseEvent events.APIGatewayV2HTTPResponse, err error) {
 	logger := logging.MustCreateZuluTimeLogger()
-	logger = logger.With(zap.String("requestId", event.RequestContext.RequestID))
+	requestId := event.RequestContext.RequestID
+	logger = logger.With(zap.String("requestId", requestId))
 	defer logger.Sync()
 
 	awsSession, err := session.NewSession(downloader.awsConfig)
@@ -48,6 +52,8 @@ func (downloader *ArchiveDownloader) DownloadArchiveAndDistributeDownloadGameCom
 		logger.Panic("impossible to create an AWS session!")
 		return
 	}
+	postman := notification.NewPostman(awsSession, downloader.notificationTopicArn)
+
 	dynamodbClient := dynamodb.New(awsSession)
 	sqsClient := sqs.New(awsSession)
 	cloudWatchClient := cloudwatch.New(awsSession)
@@ -65,6 +71,12 @@ func (downloader *ArchiveDownloader) DownloadArchiveAndDistributeDownloadGameCom
 		logger.Error("impossible to unmarshal the request body!")
 		err = api.InvalidBody
 		return
+	}
+
+	notificationMessage := fmt.Sprintf("download games for %s", downloadRequest.Username)
+	errFromSendingNotification := postman.SendNotification(requestId, notificationMessage)
+	if errFromSendingNotification != nil {
+		logger.Error("impossible to send a notification!", zap.Error(errFromSendingNotification))
 	}
 
 	if downloadRequest.Username == "" {

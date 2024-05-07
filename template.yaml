@@ -68,7 +68,6 @@ Resources:
         TheStackName: !Ref AWS::StackName
         ChessfinderLambdaRoleArn: !GetAtt Roles.Outputs.RoleForChessfinderLambdaArn
         NotificationQueueArn: !GetAtt Notifications.Outputs.NotificationQueueArn
-        NotificationTopicArn: !GetAtt Notifications.Outputs.NotificationTopicArn      
 
   Core:
     Type: AWS::Serverless::Application
@@ -88,6 +87,7 @@ Resources:
       Location: .infrastructure/async.yaml
       Parameters:
         TheStackName: !Ref AWS::StackName
+        NotificationTopicArn: !GetAtt Notifications.Outputs.NotificationTopicArn
         ChessfinderLambdaRoleArn: !GetAtt Roles.Outputs.RoleForChessfinderLambdaArn
         ChessfinderSearchCoreFunctionName: !GetAtt Core.Outputs.ChessfinderSearchCoreFunctionName
         DownloadGamesQueueArn: !GetAtt SQS.Outputs.DownloadGamesQueueArn
@@ -111,6 +111,7 @@ Resources:
       Location: .infrastructure/api.yaml
       Parameters:
         TheStackName: !Ref AWS::StackName
+        NotificationTopicArn: !GetAtt Notifications.Outputs.NotificationTopicArn
         ChessfinderCertificateArn: !Ref ChessfinderCertificate
         ChessfinderApiDomainName: !If [IsProd, "api.chessfinder.org", "api-qa.chessfinder.org"]
         ChessfinderLambdaRoleArn: !GetAtt Roles.Outputs.RoleForChessfinderLambdaArn

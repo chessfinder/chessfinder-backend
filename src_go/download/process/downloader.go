@@ -20,6 +20,7 @@ import (
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/games"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/logging"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/metrics"
+	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/notification"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/queue"
 	"go.uber.org/zap"
 )
@@ -31,6 +32,7 @@ type GameDownloader struct {
 	gamesTableName               string
 	gamesByEndTimestampIndexName string
 	metricsNamespace             string
+	notificationTopicArn         string
 	pgnFilter                    PgnFilter
 	downloadInfoExpiresIn        time.Duration
 	awsConfig                    *aws.Config
@@ -56,6 +58,14 @@ func (downloader *GameDownloader) ProcessSingle(
 	dynamodbClient := dynamodb.New(awsSession)
 	chessDotComClient := &http.Client{}
 	cloudWatchClient := cloudwatch.New(awsSession)
+
+	postman := notification.NewPostman(awsSession, downloader.notificationTopicArn)
+
+	defer func() {
+		if err != nil {
+			postman.SendNotification(message.MessageId, err.Error())
+		}
+	}()
 
 	command := queue.DownloadGamesCommand{}
 	err = json.Unmarshal([]byte(message.Body), &command)

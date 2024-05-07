@@ -16,6 +16,11 @@ func main() {
 		panic(errors.New("CHESS_DOT_COM_URL is missing"))
 	}
 
+	notificationTopicArn, notificationTopicArnExists := os.LookupEnv("NOTIFICATION_TOPIC_ARN")
+	if !notificationTopicArnExists {
+		panic(errors.New("NOTIFICATION_TOPIC_ARN is missing"))
+	}
+
 	downloadsTableName, downloadsTableNameExists := os.LookupEnv("DOWNLOADS_TABLE_NAME")
 	if !downloadsTableNameExists {
 		panic(errors.New("DOWNLOADS_TABLE_NAME is missing"))
@@ -62,6 +67,7 @@ func main() {
 		archivesTableName:            archivesTableName,
 		gamesTableName:               gamesTableName,
 		gamesByEndTimestampIndexName: gamesByEndTimestampIndexName,
+		notificationTopicArn:         notificationTopicArn,
 		metricsNamespace:             theStackName,
 		pgnFilter:                    PgnSqueezer{},
 		downloadInfoExpiresIn:        downloadInfoExpiresIn,
