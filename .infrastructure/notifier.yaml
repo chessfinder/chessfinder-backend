@@ -59,7 +59,7 @@ Resources:
   NotifierFunction:
     Properties:
       FunctionName: !Sub ${TheStackName}-Notifier
-      MemorySize: 256
+      MemorySize: 128
       Events:
         NotificationCommand:
           Properties:
