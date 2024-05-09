@@ -31,15 +31,14 @@ var awsConfig = aws.Config{
 const chessDotComUrl = "http://0.0.0.0:18443"
 
 var downloader = GameDownloader{
-	chessDotComUrl:               chessDotComUrl,
-	notificationTopicArn:         "arn:aws:sns:us-east-1:000000000000:chessfinder_notification-Notifications.fifo",
-	downloadsTableName:           "chessfinder_dynamodb-downloads",
-	archivesTableName:            "chessfinder_dynamodb-archivesV2",
-	gamesTableName:               "chessfinder_dynamodb-gamesV2",
-	gamesByEndTimestampIndexName: "chessfinder_dynamodb-gamesByEndTimestamp",
-	metricsNamespace:             "chessfinder",
-	downloadInfoExpiresIn:        24 * time.Hour,
-	awsConfig:                    &awsConfig,
+	chessDotComUrl:        chessDotComUrl,
+	notificationTopicArn:  "arn:aws:sns:us-east-1:000000000000:chessfinder_notification-Notifications.fifo",
+	downloadsTableName:    "chessfinder_dynamodb-downloads",
+	archivesTableName:     "chessfinder_dynamodb-archivesV2",
+	gamesTableName:        "chessfinder_dynamodb-gamesV2",
+	metricsNamespace:      "chessfinder",
+	downloadInfoExpiresIn: 24 * time.Hour,
+	awsConfig:             &awsConfig,
 }
 var awsSession = session.Must(session.NewSession(&awsConfig))
 var dynamodbClient = dynamodb.New(awsSession)

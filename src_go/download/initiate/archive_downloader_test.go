@@ -725,7 +725,7 @@ func Test_ArchiveDownloader_should_return_error_if_user_is_not_found_in_chess_co
 	assert.NoError(t, err)
 
 	expectedDownloadResponse := fmt.Sprintf(
-		`{"code": "PROFILE_NOT_FOUND", "message": "Profile %v not found!"}`,
+		`{"code": "PROFILE_NOT_FOUND", "message": "Profile %v is not found!"}`,
 		username,
 	)
 

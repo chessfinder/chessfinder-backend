@@ -26,16 +26,15 @@ import (
 )
 
 type GameDownloader struct {
-	chessDotComUrl               string
-	downloadsTableName           string
-	archivesTableName            string
-	gamesTableName               string
-	gamesByEndTimestampIndexName string
-	metricsNamespace             string
-	notificationTopicArn         string
-	pgnFilter                    PgnFilter
-	downloadInfoExpiresIn        time.Duration
-	awsConfig                    *aws.Config
+	chessDotComUrl        string
+	downloadsTableName    string
+	archivesTableName     string
+	gamesTableName        string
+	metricsNamespace      string
+	notificationTopicArn  string
+	pgnFilter             PgnFilter
+	downloadInfoExpiresIn time.Duration
+	awsConfig             *aws.Config
 }
 
 func (downloader *GameDownloader) Download(commands events.SQSEvent) (events.SQSEventResponse, error) {

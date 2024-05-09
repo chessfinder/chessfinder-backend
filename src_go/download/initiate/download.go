@@ -16,7 +16,7 @@ type DownloadResponse struct {
 
 func ProfileNotFound(user DownloadRequest) api.BusinessError {
 	return api.BusinessError{
-		Message: fmt.Sprintf("Profile %v not found!", user.Username),
+		Message: fmt.Sprintf("Profile %v is not found!", user.Username),
 		Code:    "PROFILE_NOT_FOUND",
 	}
 }
