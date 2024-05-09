@@ -1,6 +1,7 @@
 package games
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/aws/aws-sdk-go/aws"
@@ -12,34 +13,32 @@ import (
 
 func Test_GameRecord_should_be_stored_in_correct_form(t *testing.T) {
 
-	userId := uuid.New().String()
-	archiveId := uuid.New().String()
-	gameId := uuid.New().String()
+	userResource := uuid.New().String()
+	archiveMonth := uuid.New().String()
 	endTimestamp := int64(1696706773)
 	resource := uuid.New().String()
 	pgn := uuid.New().String()
 
-	game := GameRecord{
-		UserId:       userId,
-		ArchiveId:    archiveId,
-		GameId:       gameId,
-		Resource:     resource,
-		Pgn:          pgn,
-		EndTimestamp: endTimestamp,
-	}
+	game := NewGameRecord(
+		userResource,
+		archiveMonth,
+		resource,
+		pgn,
+		endTimestamp,
+	)
 
 	actualMarshalledItems, err := dynamodbattribute.MarshalMap(game)
 	assert.NoError(t, err)
 
 	expectedMarshalledItems := map[string]*dynamodb.AttributeValue{
-		"user_id": {
-			S: aws.String(userId),
+		"user_resource": {
+			S: aws.String(userResource),
 		},
-		"archive_id": {
-			S: aws.String(archiveId),
+		"archive_month": {
+			S: aws.String(archiveMonth),
 		},
 		"game_id": {
-			S: aws.String(gameId),
+			S: aws.String(archiveMonth + "#" + strconv.FormatInt(endTimestamp, 10) + "#" + resource),
 		},
 		"resource": {
 			S: aws.String(resource),
@@ -64,11 +63,11 @@ func Test_GameRecord_should_be_stored_in_correct_form(t *testing.T) {
 		&dynamodb.GetItemInput{
 			TableName: aws.String(gamesTableName),
 			Key: map[string]*dynamodb.AttributeValue{
-				"user_id": {
-					S: aws.String(userId),
+				"user_resource": {
+					S: aws.String(userResource),
 				},
 				"game_id": {
-					S: aws.String(gameId),
+					S: aws.String(archiveMonth + "#" + strconv.FormatInt(endTimestamp, 10) + "#" + resource),
 				},
 			},
 		},

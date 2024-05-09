@@ -63,7 +63,7 @@ func (finder *BoardFinder) ProcessSingle(
 	}
 
 	logger = logger.With(zap.String("searchId", command.SearchId))
-	logger = logger.With(zap.String("userId", command.UserId))
+	logger = logger.With(zap.String("userId", command.UserResource))
 	logger = logger.With(zap.String("board", command.Board))
 	logger.Info("Processing command")
 
@@ -108,7 +108,7 @@ func (finder *BoardFinder) ProcessSingle(
 		gameRecords, nextKey, err := games.GamesTable{
 			Name:           finder.gamesTableName,
 			DynamodbClient: dynamodbClient,
-		}.QueryGames(command.UserId, lastKey, MaxGamesPerRequest)
+		}.QueryGames(command.UserResource, lastKey, MaxGamesPerRequest)
 
 		if err != nil {
 			logger.Error("impossible to get the game records", zap.Error(err))
@@ -123,7 +123,7 @@ func (finder *BoardFinder) ProcessSingle(
 		gamePgn := make([]GamePgn, len(gameRecords))
 		for i, gameRecord := range gameRecords {
 			gamePgn[i] = GamePgn{
-				Resource: gameRecord.GameId,
+				Resource: gameRecord.Resource,
 				Pgn:      gameRecord.Pgn,
 			}
 		}

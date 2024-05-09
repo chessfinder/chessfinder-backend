@@ -16,17 +16,17 @@ type ArchivesTable struct {
 }
 
 func (table ArchivesTable) GetArchiveRecord(
-	userId string,
-	archiveId string,
+	userResource string,
+	archiveMonth string,
 ) (archiveRecord *ArchiveRecord, err error) {
 	items, err := table.DynamodbClient.GetItem(&dynamodb.GetItemInput{
 		TableName: aws.String(table.Name),
 		Key: map[string]*dynamodb.AttributeValue{
-			"user_id": {
-				S: aws.String(userId),
+			"user_resource": {
+				S: aws.String(userResource),
 			},
-			"archive_id": {
-				S: aws.String(archiveId),
+			"archive_month": {
+				S: aws.String(archiveMonth),
 			},
 		},
 	})
@@ -50,14 +50,14 @@ func (table ArchivesTable) GetArchiveRecord(
 }
 
 func (table ArchivesTable) GetArchiveRecords(
-	userId string,
+	userResource string,
 ) (archiveRecords []ArchiveRecord, err error) {
 	items, err := table.DynamodbClient.Query(&dynamodb.QueryInput{
 		TableName:              aws.String(table.Name),
-		KeyConditionExpression: aws.String("user_id = :user_id"),
+		KeyConditionExpression: aws.String("user_resource = :user_resource"),
 		ExpressionAttributeValues: map[string]*dynamodb.AttributeValue{
-			":user_id": {
-				S: aws.String(userId),
+			":user_resource": {
+				S: aws.String(userResource),
 			},
 		},
 	})

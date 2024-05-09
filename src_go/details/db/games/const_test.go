@@ -6,7 +6,7 @@ import (
 	"github.com/aws/aws-sdk-go/service/dynamodb"
 )
 
-const gamesTableName = "chessfinder_dynamodb-games"
+const gamesTableName = "chessfinder_dynamodb-gamesV2"
 
 var awsConfig = aws.Config{
 	Region:     aws.String("us-east-1"),
@@ -21,10 +21,4 @@ var dynamodbClient = dynamodb.New(awsSession)
 var gamesTable = GamesTable{
 	DynamodbClient: dynamodbClient,
 	Name:           gamesTableName,
-}
-
-var latestGameIndex = LatestGameIndex{
-	Name:           "chessfinder_dynamodb-gamesByEndTimestamp",
-	TableName:      gamesTableName,
-	DynamodbClient: dynamodbClient,
 }

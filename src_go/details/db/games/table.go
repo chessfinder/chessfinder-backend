@@ -61,7 +61,7 @@ func (table GamesTable) PutGameRecords(gameRecords []GameRecord) (err error) {
 }
 
 func (table GamesTable) QueryGames(
-	userId string,
+	userResource string,
 	lastKey map[string]*dynamodb.AttributeValue,
 	limit int64,
 ) (
@@ -73,10 +73,10 @@ func (table GamesTable) QueryGames(
 	var queryOutput *dynamodb.QueryOutput
 	queryOutput, err = table.DynamodbClient.Query(&dynamodb.QueryInput{
 		TableName:              &table.Name,
-		KeyConditionExpression: aws.String("user_id = :user_id"),
+		KeyConditionExpression: aws.String("user_resource = :user_resource"),
 		ExpressionAttributeValues: map[string]*dynamodb.AttributeValue{
-			":user_id": {
-				S: aws.String(userId),
+			":user_resource": {
+				S: aws.String(userResource),
 			},
 		},
 		Limit:             aws.Int64(limit),

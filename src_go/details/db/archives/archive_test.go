@@ -13,8 +13,8 @@ import (
 )
 
 func Test_ArchiveRecord_should_be_stored_in_correct_form(t *testing.T) {
-	userId := uuid.New().String()
-	archiveId := uuid.New().String()
+	userResource := uuid.New().String()
+	archiveMonth := "2023/12"
 	resource := uuid.New().String()
 	year := 2023
 	month := time.October
@@ -22,8 +22,8 @@ func Test_ArchiveRecord_should_be_stored_in_correct_form(t *testing.T) {
 	downloaded := 123
 
 	archive := ArchiveRecord{
-		UserId:       userId,
-		ArchiveId:    archiveId,
+		UserResource: userResource,
+		ArchiveMonth: archiveMonth,
 		Resource:     resource,
 		Year:         year,
 		Month:        int(month),
@@ -35,11 +35,11 @@ func Test_ArchiveRecord_should_be_stored_in_correct_form(t *testing.T) {
 	assert.NoError(t, err)
 
 	expectedMarshalledItems := map[string]*dynamodb.AttributeValue{
-		"user_id": {
-			S: aws.String(userId),
+		"user_resource": {
+			S: aws.String(userResource),
 		},
-		"archive_id": {
-			S: aws.String(archiveId),
+		"archive_month": {
+			S: aws.String(archiveMonth),
 		},
 		"resource": {
 			S: aws.String(resource),
@@ -70,11 +70,11 @@ func Test_ArchiveRecord_should_be_stored_in_correct_form(t *testing.T) {
 		&dynamodb.GetItemInput{
 			TableName: aws.String(archivesTableName),
 			Key: map[string]*dynamodb.AttributeValue{
-				"user_id": {
-					S: aws.String(userId),
+				"user_resource": {
+					S: aws.String(userResource),
 				},
-				"archive_id": {
-					S: aws.String(archiveId),
+				"archive_month": {
+					S: aws.String(archiveMonth),
 				},
 			},
 		},
@@ -92,16 +92,16 @@ func Test_ArchiveRecord_should_be_stored_in_correct_form(t *testing.T) {
 }
 
 func Test_ArchiveRecord_should_be_stored_in_correct_form_even_if_some_of_its_fields_are_nils(t *testing.T) {
-	userId := uuid.New().String()
-	archiveId := uuid.New().String()
+	userResource := uuid.New().String()
+	archiveMonth := "2023/12"
 	resource := uuid.New().String()
 	year := 2023
 	month := time.October
 	downloaded := 123
 
 	archive := ArchiveRecord{
-		UserId:       userId,
-		ArchiveId:    archiveId,
+		UserResource: userResource,
+		ArchiveMonth: archiveMonth,
 		Resource:     resource,
 		Year:         year,
 		Month:        int(month),
@@ -113,11 +113,11 @@ func Test_ArchiveRecord_should_be_stored_in_correct_form_even_if_some_of_its_fie
 	assert.NoError(t, err)
 
 	expectedMarshalledItems := map[string]*dynamodb.AttributeValue{
-		"user_id": {
-			S: aws.String(userId),
+		"user_resource": {
+			S: aws.String(userResource),
 		},
-		"archive_id": {
-			S: aws.String(archiveId),
+		"archive_month": {
+			S: aws.String(archiveMonth),
 		},
 		"resource": {
 			S: aws.String(resource),
@@ -148,11 +148,11 @@ func Test_ArchiveRecord_should_be_stored_in_correct_form_even_if_some_of_its_fie
 		&dynamodb.GetItemInput{
 			TableName: aws.String(archivesTableName),
 			Key: map[string]*dynamodb.AttributeValue{
-				"user_id": {
-					S: aws.String(userId),
+				"user_resource": {
+					S: aws.String(userResource),
 				},
-				"archive_id": {
-					S: aws.String(archiveId),
+				"archive_month": {
+					S: aws.String(archiveMonth),
 				},
 			},
 		},

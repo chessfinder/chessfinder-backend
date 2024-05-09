@@ -22,11 +22,6 @@ func main() {
 		panic(errors.New("ARCHIVES_TABLE_NAME is missing"))
 	}
 
-	usersTableName, usersTableNameExists := os.LookupEnv("USERS_TABLE_NAME")
-	if !usersTableNameExists {
-		panic(errors.New("USERS_TABLE_NAME is missing"))
-	}
-
 	chessDotComUrl, chessDotComUrlExists := os.LookupEnv("CHESS_DOT_COM_URL")
 	if !chessDotComUrlExists {
 		panic(errors.New("CHESS_DOT_COM_URL is missing"))
@@ -64,7 +59,6 @@ func main() {
 
 	checker := ArchiveDownloader{
 		downloadsTableName:    downloadsTableName,
-		usersTableName:        usersTableName,
 		archivesTableName:     archivesTableName,
 		downloadGamesQueueUrl: downloadGamesQueueUrl,
 		chessDotComUrl:        chessDotComUrl,

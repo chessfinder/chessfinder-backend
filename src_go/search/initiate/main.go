@@ -12,11 +12,6 @@ import (
 
 func main() {
 
-	usersTableName, usersTableExists := os.LookupEnv("USERS_TABLE_NAME")
-	if !usersTableExists {
-		panic(errors.New("USERS_TABLE_NAME is missing"))
-	}
-
 	archivesTableName, archivesTableNameExists := os.LookupEnv("ARCHIVES_TABLE_NAME")
 	if !archivesTableNameExists {
 		panic(errors.New("ARCHIVES_TABLE_NAME is missing"))
@@ -67,7 +62,6 @@ func main() {
 	}
 
 	registrar := SearchRegistrar{
-		usersTableName:      usersTableName,
 		archivesTableName:   archivesTableName,
 		downloadsTableName:  downloadsTableName,
 		searchesTableName:   searchesTableName,

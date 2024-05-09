@@ -8,7 +8,6 @@ import (
 
 type DownloadRequest struct {
 	Username string `json:"username"`
-	Platform string `json:"platform"`
 }
 
 type DownloadResponse struct {

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -19,7 +18,6 @@ import (
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/api"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/archives"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/downloads"
-	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/users"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/logging"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/metrics"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/notification"
@@ -30,7 +28,6 @@ import (
 type ArchiveDownloader struct {
 	chessDotComUrl        string
 	awsConfig             *aws.Config
-	usersTableName        string
 	archivesTableName     string
 	downloadsTableName    string
 	downloadGamesQueueUrl string
@@ -87,52 +84,36 @@ func (downloader *ArchiveDownloader) DownloadArchiveAndDistributeDownloadGameCom
 
 	downloadRequest.Username = strings.ToLower(downloadRequest.Username)
 
-	logger = logger.With(zap.String("username", downloadRequest.Username), zap.String("platform", downloadRequest.Platform))
-
-	usersTable := users.UsersTable{
-		Name:           downloader.usersTableName,
-		DynamodbClient: dynamodbClient,
-	}
-
-	logger.Info("checking for existing user record...")
-
-	var profile users.UserRecord
-
-	profileCandidate, err := usersTable.GetUserRecord(downloadRequest.Username, users.ChessDotCom)
-
-	if err != nil {
-		logger.Error("impossible to get the user from the database", zap.Error(err))
-		return
-	}
+	logger = logger.With(zap.String("username", downloadRequest.Username))
 
 	chessDotComMeter := metrics.ChessDotComMeter{
 		Namespace:        downloader.metricsNamespace,
 		CloudWatchClient: cloudWatchClient,
 	}
 
+	logger.Info("checkin user in chess.com ...")
+	profileCandidate, err := downloader.checkUser(chessDotComClient, chessDotComMeter, logger, downloadRequest)
+	if err != nil {
+		return
+	}
 	if profileCandidate == nil {
-		logger.Info("user not found in the database. Downloading from chess.com ...")
-		profileCandidate, err = downloader.getAndPersistUser(dynamodbClient, chessDotComClient, chessDotComMeter, logger, downloadRequest)
-		if err != nil {
-			return
-		}
-		if profileCandidate == nil {
-			logger.Error("impossible to get the user from chess.com!")
-			err = api.ServiceOverloaded
-			return
-		}
+		logger.Error("impossible to get the user from chess.com!")
+		err = api.ServiceOverloaded
+		return
 	}
 
-	profile = *profileCandidate
+	profile := *profileCandidate
 
-	logger = logger.With(zap.String("userId", profile.UserId))
+	logger = logger.With(zap.String("userResource", profile.UserResource))
 
 	logger.Info("checking for existing download record...")
 
-	existingDownloadRecord, err := downloads.DownloadsTable{
+	downloadsTable := downloads.DownloadsTable{
 		Name:           downloader.downloadsTableName,
 		DynamodbClient: dynamodbClient,
-	}.GetDownloadRecord(downloads.NewDownloadId(profile.UserId).String())
+	}
+
+	existingDownloadRecord, err := downloadsTable.GetDownloadRecord(downloads.NewDownloadId(profile.UserResource).String())
 
 	if err != nil {
 		logger.Error("impossible to get the latest download record!", zap.Error(err))
@@ -152,52 +133,42 @@ func (downloader *ArchiveDownloader) DownloadArchiveAndDistributeDownloadGameCom
 
 	logger.Info("no download record found. Downloading...")
 
-	archivesFromChessDotCom, err := downloader.getArchivesFromChessDotCom(chessDotComClient, chessDotComMeter, logger, profile)
+	archivesFromChessDotCom, err := getArchivesFromChessDotCom(chessDotComClient, chessDotComMeter, logger, profile)
 	if err != nil {
 		return
 	}
 
-	logger.Info("requesting dynamodb for archives")
-	var partaillyDownloadedArchives []archives.ArchiveRecord
-	var missingArchiveUrls []string
-
-	if profile.DownloadFromScratch {
-		logger.Info("downloading from scratch is enabled. all archives will be downloaded. archives from database will be ignored")
-
-		missingArchiveUrls = archivesFromChessDotCom.Archives
-		partaillyDownloadedArchives = []archives.ArchiveRecord{}
-	} else {
-		var archivesFromDb []archives.ArchiveRecord
-
-		archivesFromDb, err = archives.ArchivesTable{
-			Name:           downloader.archivesTableName,
-			DynamodbClient: dynamodbClient,
-		}.GetArchiveRecords(profile.UserId)
-
-		if err != nil {
-			logger.Error("impossible to get archives!", zap.Error(err))
-			return
-		}
-
-		logger.Info("archives found from database", zap.Int("totalArchivesCount", len(archivesFromDb)))
-
-		missingArchiveUrls = resolveMissingArchives(archivesFromChessDotCom, archivesFromDb)
-		partaillyDownloadedArchives = resolvePartiallyDownloadedArchives(archivesFromDb)
+	archivesTable := archives.ArchivesTable{
+		Name:           downloader.archivesTableName,
+		DynamodbClient: dynamodbClient,
 	}
+
+	logger.Info("requesting dynamodb for archives")
+
+	var archivesFromDb []archives.ArchiveRecord
+
+	archivesFromDb, err = archivesTable.GetArchiveRecords(profile.UserResource)
+
+	if err != nil {
+		logger.Error("impossible to get archives!", zap.Error(err))
+		return
+	}
+
+	logger.Info("archives found from database", zap.Int("totalArchivesCount", len(archivesFromDb)))
+
+	missingArchiveUrls := resolveMissingArchives(archivesFromChessDotCom, archivesFromDb)
+	partaillyDownloadedArchives := resolvePartiallyDownloadedArchives(archivesFromDb)
 
 	missingArchives, err := downloader.persistMissingArchives(dynamodbClient, logger, profile, missingArchiveUrls)
 	if err != nil {
 		return
 	}
 
-	downloadId := downloads.NewDownloadId(profile.UserId)
+	downloadId := downloads.NewDownloadId(profile.UserResource)
 	total := len(missingArchives) + len(partaillyDownloadedArchives)
 	downloadRecord := downloads.NewDownloadRecord(downloadId, total, now, downloader.downloadInfoExpiresIn)
 
-	err = downloads.DownloadsTable{
-		Name:           downloader.downloadsTableName,
-		DynamodbClient: dynamodbClient,
-	}.PutDownloadRecord(downloadRecord)
+	err = downloadsTable.PutDownloadRecord(downloadRecord)
 
 	if err != nil {
 		logger.Error("impossible to persist the download record!", zap.Error(err))
@@ -209,16 +180,6 @@ func (downloader *ArchiveDownloader) DownloadArchiveAndDistributeDownloadGameCom
 		return
 	}
 
-	err = users.UsersTable{
-		Name:           downloader.usersTableName,
-		DynamodbClient: dynamodbClient,
-	}.DownloadInitiated(profile.Username, profile.Platform)
-
-	if err != nil {
-		logger.Error("impossible to update the user record!", zap.Error(err))
-		return
-	}
-
 	responseEvent, err = downloadIdToResponseEvent(downloadId.String())
 	if err != nil {
 		logger.Error("impossible to create the response event!", zap.Error(err))
@@ -227,13 +188,12 @@ func (downloader *ArchiveDownloader) DownloadArchiveAndDistributeDownloadGameCom
 	return
 }
 
-func (downloader ArchiveDownloader) getAndPersistUser(
-	dynamodbClient *dynamodb.DynamoDB,
+func (downloader ArchiveDownloader) checkUser(
 	chessDotComClient *http.Client,
 	chessDotComMeter metrics.ChessDotComMeter,
 	logger *zap.Logger,
 	downloadRequest DownloadRequest,
-) (userRecord *users.UserRecord, err error) {
+) (profile *ChessDotComProfile, err error) {
 	url := downloader.chessDotComUrl + "/pub/player/" + downloadRequest.Username
 	logger = logger.With(zap.String("url", url))
 
@@ -276,49 +236,27 @@ func (downloader ArchiveDownloader) getAndPersistUser(
 		return
 	}
 
-	profile := ChessDotComProfile{}
-	err = json.Unmarshal([]byte(responseBodyString), &profile)
+	profileCandidate := ChessDotComProfile{}
+	err = json.Unmarshal([]byte(responseBodyString), &profileCandidate)
 	if err != nil {
 		logger.Error("impossible to unmarshal the response body from chess.com!", zap.Error(err), zap.String("responseBody", responseBodyString), zap.String("url", url))
 		return
 	}
 
+	profile = &profileCandidate
+
 	logger.Info("profile found in chess.com")
-
-	usersTable := users.UsersTable{
-		Name:           downloader.usersTableName,
-		DynamodbClient: dynamodbClient,
-	}
-
-	logger.Info("user not found in the database")
-
-	userRecordCandidate := users.UserRecord{
-		Username:            downloadRequest.Username,
-		UserId:              profile.UserId,
-		Platform:            users.ChessDotCom,
-		DownloadFromScratch: true,
-	}
-
-	logger.Info("persisting the user record in the database")
-
-	err = usersTable.PutUserRecord(userRecordCandidate)
-	if err != nil {
-		logger.Error("impossible to persist the user record in the database", zap.Error(err))
-		return
-	}
-
-	userRecord = &userRecordCandidate
 
 	return
 }
 
-func (downloader ArchiveDownloader) getArchivesFromChessDotCom(
+func getArchivesFromChessDotCom(
 	chessDotComClient *http.Client,
 	chessDotComMeter metrics.ChessDotComMeter,
 	logger *zap.Logger,
-	user users.UserRecord,
+	profile ChessDotComProfile,
 ) (archives ChessDotComArchives, err error) {
-	url := downloader.chessDotComUrl + "/pub/player/" + user.Username + "/games/archives"
+	url := profile.UserResource + "/games/archives"
 	logger = logger.With(zap.String("url", url))
 	logger.Info("requesting chess.com for archives")
 	request, err := http.NewRequest("GET", url, bytes.NewBuffer([]byte{}))
@@ -372,7 +310,7 @@ func resolveMissingArchives(
 ) (missingArchives []string) {
 	existingArchives := make(map[string]archives.ArchiveRecord, len(archivesFromDb))
 	for _, archiveFromDb := range archivesFromDb {
-		existingArchives[archiveFromDb.ArchiveId] = archiveFromDb
+		existingArchives[archiveFromDb.Resource] = archiveFromDb
 	}
 
 	missingArchives = make([]string, 0)
@@ -404,48 +342,29 @@ func resolvePartiallyDownloadedArchives(
 func (downloader ArchiveDownloader) persistMissingArchives(
 	dynamodbClient *dynamodb.DynamoDB,
 	logger *zap.Logger,
-	user users.UserRecord,
+	profile ChessDotComProfile,
 	missingArchiveUrls []string,
 ) (missingArchiveRecords []archives.ArchiveRecord, err error) {
 	logger.Info("persisting missing archives", zap.Int("missingArchivesCount", len(missingArchiveUrls)))
+	archivesTable := archives.ArchivesTable{
+		Name:           downloader.archivesTableName,
+		DynamodbClient: dynamodbClient,
+	}
 
 	for _, missingArchiveUrl := range missingArchiveUrls {
-		logger := logger.With(zap.String("archiveId", missingArchiveUrl))
-		archiveSegments := strings.Split(missingArchiveUrl, "/")
-		maybeYear := archiveSegments[len(archiveSegments)-2]
-		maybeMonth := archiveSegments[len(archiveSegments)-1]
+		logger := logger.With(zap.String("archiveResource", missingArchiveUrl))
 
-		var year int
-		year, err = strconv.Atoi(maybeYear)
+		var missingArchiveRecord archives.ArchiveRecord
+		missingArchiveRecord, err = archives.FromResource(profile.UserResource, missingArchiveUrl)
 		if err != nil {
-			logger.Error("impossible to parse the year!", zap.Error(err))
+			logger.Error("impossible to create an archive record!", zap.Error(err))
 			return
-		}
-
-		var month int
-		month, err = strconv.Atoi(maybeMonth)
-		if err != nil {
-			logger.Error("impossible to parse the month!", zap.Error(err))
-			return
-		}
-
-		missingArchiveRecord := archives.ArchiveRecord{
-			UserId:       user.UserId,
-			ArchiveId:    missingArchiveUrl,
-			Resource:     missingArchiveUrl,
-			Year:         year,
-			Month:        month,
-			Downloaded:   0,
-			DownloadedAt: nil,
 		}
 
 		missingArchiveRecords = append(missingArchiveRecords, missingArchiveRecord)
 	}
 
-	err = archives.ArchivesTable{
-		Name:           downloader.archivesTableName,
-		DynamodbClient: dynamodbClient,
-	}.PutArchiveRecords(missingArchiveRecords)
+	err = archivesTable.PutArchiveRecords(missingArchiveRecords)
 
 	if err != nil {
 		logger.Error("impossible to persist the missing archive records", zap.Error(err))
@@ -459,7 +378,7 @@ func (downloader ArchiveDownloader) persistMissingArchives(
 func (downloader ArchiveDownloader) publishDownloadGameCommands(
 	logger *zap.Logger,
 	svc *sqs.SQS,
-	user users.UserRecord,
+	profile ChessDotComProfile,
 	downloadRecords downloads.DownloadRecord,
 	missingArchives []archives.ArchiveRecord,
 	shouldBeDownloadedArchives []archives.ArchiveRecord,
@@ -469,13 +388,11 @@ func (downloader ArchiveDownloader) publishDownloadGameCommands(
 	logger.Info("publishing download game commands ...")
 
 	for _, archive := range allArchives {
-		logger := logger.With(zap.String("archiveId", archive.ArchiveId))
+		logger := logger.With(zap.String("archiveResource", archive.Resource))
 		command := queue.DownloadGamesCommand{
-			Username:   user.Username,
-			Platform:   "CHESS_DOT_COM",
-			ArchiveId:  archive.ArchiveId,
-			UserId:     archive.UserId,
-			DownloadId: downloadRecords.DownloadId.String(),
+			UserResource: profile.UserResource,
+			ArchiveMonth: archive.ArchiveMonth,
+			DownloadId:   downloadRecords.DownloadId.String(),
 		}
 		var jsonBody []byte
 		jsonBody, err = json.Marshal(command)
@@ -487,8 +404,8 @@ func (downloader ArchiveDownloader) publishDownloadGameCommands(
 		_, err = svc.SendMessage(&sqs.SendMessageInput{
 			QueueUrl:               aws.String(downloader.downloadGamesQueueUrl),
 			MessageBody:            aws.String(string(jsonBody)),
-			MessageDeduplicationId: aws.String(archive.ArchiveId),
-			MessageGroupId:         aws.String(archive.UserId),
+			MessageDeduplicationId: aws.String(archive.Resource),
+			MessageGroupId:         aws.String(archive.UserResource),
 		})
 		if err != nil {
 			logger.Error("impossible to publish the download game command!", zap.Error(err))

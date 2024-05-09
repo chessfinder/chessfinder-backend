@@ -19,7 +19,6 @@ import (
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/archives"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/downloads"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/searches"
-	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/users"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/queue"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -41,8 +40,7 @@ func (s MockedValidator) Validate(requestId string, board string, logger *zap.Lo
 }
 
 var registrar = SearchRegistrar{
-	usersTableName:      "chessfinder_dynamodb-users",
-	archivesTableName:   "chessfinder_dynamodb-archives",
+	archivesTableName:   "chessfinder_dynamodb-archivesV2",
 	downloadsTableName:  "chessfinder_dynamodb-downloads",
 	searchesTableName:   "chessfinder_dynamodb-searches",
 	searchBoardQueueUrl: "http://localhost:4566/000000000000/chessfinder_sqs-SearchBoard.fifo",
@@ -53,11 +51,6 @@ var registrar = SearchRegistrar{
 var awsSession = session.Must(session.NewSession(&awsConfig))
 var dynamodbClient = dynamodb.New(awsSession)
 var sqsClient = sqs.New(awsSession)
-
-var usersTable = users.UsersTable{
-	Name:           registrar.usersTableName,
-	DynamodbClient: dynamodbClient,
-}
 
 var archivesTable = archives.ArchivesTable{
 	Name:           registrar.archivesTableName,
@@ -74,24 +67,16 @@ var searchesTable = searches.SearchesTable{
 	DynamodbClient: dynamodbClient,
 }
 
-func Test_SearchRegistrar_should_emit_SearchBoardCommand_for_an_existing_user_if_there_are_cached_archives_and_no_search_exists_for_the_given_board(t *testing.T) {
+func Test_SearchRegistrar_should_emit_SearchBoardCommand_if_there_are_cached_archives_and_no_search_exists_for_the_given_board(t *testing.T) {
 	var err error
 	startOfTest := time.Now()
 
 	registrar.validator = MockedValidator{isAlwaysValid: true}
 
 	username := uuid.New().String()
-	userId := fmt.Sprintf("https://api.chess.com/pub/player/%v", username)
-	user := users.UserRecord{
-		UserId:   userId,
-		Username: username,
-		Platform: users.ChessDotCom,
-	}
+	userResource := fmt.Sprintf("https://api.chess.com/pub/player/%v", username)
 
-	err = usersTable.PutUserRecord(user)
-	assert.NoError(t, err)
-
-	downloadId := downloads.NewDownloadId(userId)
+	downloadId := downloads.NewDownloadId(userResource)
 	download := downloads.DownloadRecord{
 		DownloadId:       downloadId,
 		StartAt:          db.Zuludatetime(startOfTest),
@@ -108,7 +93,7 @@ func Test_SearchRegistrar_should_emit_SearchBoardCommand_for_an_existing_user_if
 	assert.NoError(t, err)
 
 	otherBoard := "????R?r?/?????kR?/????Q???/????????/????????/????????/????????/????????"
-	otherSearchId := searches.NewSearchId(userId, &download.StartAt, otherBoard)
+	otherSearchId := searches.NewSearchId(userResource, &download.StartAt, otherBoard)
 	otherSearch := searches.NewSearchRecord(otherSearchId, startOfTest, 10, 24*time.Hour)
 
 	err = searchesTable.PutSearchRecord(otherSearch)
@@ -117,8 +102,8 @@ func Test_SearchRegistrar_should_emit_SearchBoardCommand_for_an_existing_user_if
 	archive1Resource := fmt.Sprintf("https://api.chess.com/pub/player/%v/games/2021/10", username)
 	archive1DownloadedAt := db.Zuludatetime(time.Date(2021, 10, 17, 0, 0, 0, 0, time.UTC))
 	archive1 := archives.ArchiveRecord{
-		UserId:       userId,
-		ArchiveId:    archive1Resource,
+		UserResource: userResource,
+		ArchiveMonth: "2011/10",
 		Resource:     archive1Resource,
 		Year:         2021,
 		Month:        10,
@@ -132,8 +117,8 @@ func Test_SearchRegistrar_should_emit_SearchBoardCommand_for_an_existing_user_if
 	archive2Resource := fmt.Sprintf("https://api.chess.com/pub/player/%v/games/2021/11", username)
 	archive2DownloadedAt := db.Zuludatetime(time.Date(2021, 11, 23, 0, 0, 0, 0, time.UTC))
 	archive2 := archives.ArchiveRecord{
-		UserId:       userId,
-		ArchiveId:    archive2Resource,
+		UserResource: userResource,
+		ArchiveMonth: "2011/11",
 		Resource:     archive2Resource,
 		Year:         2021,
 		Month:        11,
@@ -145,7 +130,7 @@ func Test_SearchRegistrar_should_emit_SearchBoardCommand_for_an_existing_user_if
 	assert.NoError(t, err)
 
 	event := events.APIGatewayV2HTTPRequest{
-		Body: fmt.Sprintf(`{"username":"%v", "platform": "CHESS_DOT_COM", "board": "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????"}`, username),
+		Body: fmt.Sprintf(`{"username":"%v", "board": "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????"}`, username),
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
 			HTTP: events.APIGatewayV2HTTPRequestContextHTTPDescription{
 				Method: "POST",
@@ -191,9 +176,9 @@ func Test_SearchRegistrar_should_emit_SearchBoardCommand_for_an_existing_user_if
 	}
 
 	expectedCommand := queue.SearchBoardCommand{
-		UserId:   userId,
-		SearchId: actualSearchResultResponse.SearchId,
-		Board:    "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????",
+		UserResource: userResource,
+		SearchId:     actualSearchResultResponse.SearchId,
+		Board:        "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????",
 	}
 
 	assert.Equal(t, expectedCommand, actualCommand, "Commands are not equal!")
@@ -207,17 +192,9 @@ func Test_SearchRegistrar_should_not_emit_SearchBoardCommand_for_an_existing_use
 	registrar.validator = MockedValidator{isAlwaysValid: true}
 
 	username := uuid.New().String()
-	userId := fmt.Sprintf("https://api.chess.com/pub/player/%v", username)
-	user := users.UserRecord{
-		UserId:   userId,
-		Username: username,
-		Platform: users.ChessDotCom,
-	}
+	userResource := fmt.Sprintf("https://api.chess.com/pub/player/%v", username)
 
-	err = usersTable.PutUserRecord(user)
-	assert.NoError(t, err)
-
-	downloadId := downloads.NewDownloadId(userId)
+	downloadId := downloads.NewDownloadId(userResource)
 	download := downloads.DownloadRecord{
 		DownloadId:       downloadId,
 		StartAt:          db.Zuludatetime(startOfTest),
@@ -234,7 +211,7 @@ func Test_SearchRegistrar_should_not_emit_SearchBoardCommand_for_an_existing_use
 	assert.NoError(t, err)
 
 	board := "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????"
-	existingSearchId := searches.NewSearchId(userId, &download.StartAt, board)
+	existingSearchId := searches.NewSearchId(userResource, &download.StartAt, board)
 	existingSearch := searches.NewSearchRecord(existingSearchId, startOfTest, 10, 24*time.Hour)
 
 	err = searchesTable.PutSearchRecord(existingSearch)
@@ -243,8 +220,8 @@ func Test_SearchRegistrar_should_not_emit_SearchBoardCommand_for_an_existing_use
 	archive1Resource := fmt.Sprintf("https://api.chess.com/pub/player/%v/games/2021/10", username)
 	archive1DownloadedAt := db.Zuludatetime(time.Date(2021, 10, 17, 0, 0, 0, 0, time.UTC))
 	archive1 := archives.ArchiveRecord{
-		UserId:       userId,
-		ArchiveId:    archive1Resource,
+		UserResource: userResource,
+		ArchiveMonth: "2021/10",
 		Resource:     archive1Resource,
 		Year:         2021,
 		Month:        10,
@@ -258,8 +235,8 @@ func Test_SearchRegistrar_should_not_emit_SearchBoardCommand_for_an_existing_use
 	archive2Resource := fmt.Sprintf("https://api.chess.com/pub/player/%v/games/2021/11", username)
 	archive2DownloadedAt := db.Zuludatetime(time.Date(2021, 11, 23, 0, 0, 0, 0, time.UTC))
 	archive2 := archives.ArchiveRecord{
-		UserId:       userId,
-		ArchiveId:    archive2Resource,
+		UserResource: userResource,
+		ArchiveMonth: "2021/11",
 		Resource:     archive2Resource,
 		Year:         2021,
 		Month:        11,
@@ -271,7 +248,7 @@ func Test_SearchRegistrar_should_not_emit_SearchBoardCommand_for_an_existing_use
 	assert.NoError(t, err)
 
 	event := events.APIGatewayV2HTTPRequest{
-		Body: fmt.Sprintf(`{"username":"%v", "platform": "CHESS_DOT_COM", "board": "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????"}`, username),
+		Body: fmt.Sprintf(`{"username":"%v", "board": "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????"}`, username),
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
 			HTTP: events.APIGatewayV2HTTPRequestContextHTTPDescription{
 				Method: "POST",
@@ -315,18 +292,10 @@ func Test_SearchRegistrar_should_not_emit_SearchBoardCommand_for_an_existing_use
 	registrar.validator = MockedValidator{isAlwaysValid: true}
 
 	username := uuid.New().String()
-	userId := fmt.Sprintf("https://api.chess.com/pub/player/%v", username)
-	user := users.UserRecord{
-		UserId:   userId,
-		Username: username,
-		Platform: users.ChessDotCom,
-	}
-
-	err = usersTable.PutUserRecord(user)
-	assert.NoError(t, err)
+	userResource := fmt.Sprintf("https://api.chess.com/pub/player/%v", username)
 
 	board := "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????"
-	existingSearchId := searches.NewSearchId(userId, nil, board)
+	existingSearchId := searches.NewSearchId(userResource, nil, board)
 	existingSearch := searches.NewSearchRecord(existingSearchId, startOfTest, 10, 24*time.Hour)
 
 	err = searchesTable.PutSearchRecord(existingSearch)
@@ -335,8 +304,8 @@ func Test_SearchRegistrar_should_not_emit_SearchBoardCommand_for_an_existing_use
 	archive1Resource := fmt.Sprintf("https://api.chess.com/pub/player/%v/games/2021/10", username)
 	archive1DownloadedAt := db.Zuludatetime(time.Date(2021, 10, 17, 0, 0, 0, 0, time.UTC))
 	archive1 := archives.ArchiveRecord{
-		UserId:       userId,
-		ArchiveId:    archive1Resource,
+		UserResource: userResource,
+		ArchiveMonth: "2021/10",
 		Resource:     archive1Resource,
 		Year:         2021,
 		Month:        10,
@@ -350,8 +319,8 @@ func Test_SearchRegistrar_should_not_emit_SearchBoardCommand_for_an_existing_use
 	archive2Resource := fmt.Sprintf("https://api.chess.com/pub/player/%v/games/2021/11", username)
 	archive2DownloadedAt := db.Zuludatetime(time.Date(2021, 11, 23, 0, 0, 0, 0, time.UTC))
 	archive2 := archives.ArchiveRecord{
-		UserId:       userId,
-		ArchiveId:    archive2Resource,
+		UserResource: userResource,
+		ArchiveMonth: "2021/11",
 		Resource:     archive2Resource,
 		Year:         2021,
 		Month:        11,
@@ -363,7 +332,7 @@ func Test_SearchRegistrar_should_not_emit_SearchBoardCommand_for_an_existing_use
 	assert.NoError(t, err)
 
 	event := events.APIGatewayV2HTTPRequest{
-		Body: fmt.Sprintf(`{"username":"%v", "platform": "CHESS_DOT_COM", "board": "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????"}`, username),
+		Body: fmt.Sprintf(`{"username":"%v", "board": "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????"}`, username),
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
 			HTTP: events.APIGatewayV2HTTPRequestContextHTTPDescription{
 				Method: "POST",
@@ -406,18 +375,10 @@ func Test_SearchRegistrar_not_should_emit_SearchBoardCommand_for_an_existing_use
 	registrar.validator = MockedValidator{isAlwaysValid: true}
 
 	username := uuid.New().String()
-	userId := fmt.Sprintf("https://api.chess.com/pub/player/%v", username)
-	user := users.UserRecord{
-		UserId:   userId,
-		Username: username,
-		Platform: users.ChessDotCom,
-	}
-
-	err = usersTable.PutUserRecord(user)
-	assert.NoError(t, err)
+	userResource := fmt.Sprintf("https://api.chess.com/pub/player/%v", username)
 
 	event := events.APIGatewayV2HTTPRequest{
-		Body: fmt.Sprintf(`{"username":"%v", "platform": "CHESS_DOT_COM", "board": "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????"}`, username),
+		Body: fmt.Sprintf(`{"username":"%v", "board": "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????"}`, username),
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
 			HTTP: events.APIGatewayV2HTTPRequestContextHTTPDescription{
 				Method: "POST",
@@ -434,7 +395,7 @@ func Test_SearchRegistrar_not_should_emit_SearchBoardCommand_for_an_existing_use
 	expectedErroneousResponse := fmt.Sprintf(
 		`{"code":"%v","message":"%v"}`,
 		"NO_GAME_AVAILABLE",
-		fmt.Sprintf("Profile %v does not have any information about their played games!", username),
+		fmt.Sprintf("Profile %v does not have any information about their played games!", userResource),
 	)
 	assert.JSONEq(t, expectedErroneousResponse, actualResponse.Body, "Response body is not equal!")
 
@@ -452,7 +413,7 @@ func Test_SearchRegistrar_should_not_emit_SearchBoardCommand_for_an_invalid_sear
 	username := uuid.New().String()
 
 	event := events.APIGatewayV2HTTPRequest{
-		Body: fmt.Sprintf(`{"username":"%v", "platform": "CHESS_DOT_COM", "board": "this is not a searchfen!"}`, username),
+		Body: fmt.Sprintf(`{"username":"%v", "board": "this is not a searchfen!"}`, username),
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
 			HTTP: events.APIGatewayV2HTTPRequestContextHTTPDescription{
 				Method: "POST",
@@ -479,41 +440,6 @@ func Test_SearchRegistrar_should_not_emit_SearchBoardCommand_for_an_invalid_sear
 	assert.Equal(t, 0, amountOfCommands, "Amount of commands is not equal!")
 }
 
-func Test_SearchRegistrar_should_not_emit_SearchBoardCommand_for_a_non_existing_user(t *testing.T) {
-	var err error
-
-	registrar.validator = MockedValidator{isAlwaysValid: true}
-
-	username := uuid.New().String()
-
-	event := events.APIGatewayV2HTTPRequest{
-		Body: fmt.Sprintf(`{"username":"%v", "platform": "CHESS_DOT_COM", "board": "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????"}`, username),
-		RequestContext: events.APIGatewayV2HTTPRequestContext{
-			HTTP: events.APIGatewayV2HTTPRequestContextHTTPDescription{
-				Method: "POST",
-				Path:   "/api/faster/board",
-			},
-		},
-	}
-
-	actualResponse, err := api.WithRecover(registrar.RegisterSearchRequest)(&event)
-	assert.NoError(t, err)
-
-	assert.Equal(t, http.StatusUnprocessableEntity, actualResponse.StatusCode, "Response status code is not 422!")
-
-	expectedErroneousResponse := fmt.Sprintf(
-		`{"code":"%v","message":"%v"}`,
-		"PROFILE_IS_NOT_CACHED",
-		fmt.Sprintf("Profile %s from %s is not cached!", username, "CHESS_DOT_COM"),
-	)
-	assert.JSONEq(t, expectedErroneousResponse, actualResponse.Body, "Response body is not equal!")
-
-	amountOfCommands, err := countCommands(sqsClient, registrar)
-	assert.NoError(t, err)
-
-	assert.Equal(t, 0, amountOfCommands, "Amount of commands is not equal!")
-}
-
 func Test_SearchRegistrar_return_error_if_the_username_if_empty(t *testing.T) {
 	var err error
 
@@ -522,7 +448,7 @@ func Test_SearchRegistrar_return_error_if_the_username_if_empty(t *testing.T) {
 	username := ""
 
 	event := events.APIGatewayV2HTTPRequest{
-		Body: fmt.Sprintf(`{"username":"%v", "platform": "CHESS_DOT_COM", "board": "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????"}`, username),
+		Body: fmt.Sprintf(`{"username":"%v", "board": "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????"}`, username),
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
 			HTTP: events.APIGatewayV2HTTPRequestContextHTTPDescription{
 				Method: "POST",

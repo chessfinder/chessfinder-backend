@@ -74,12 +74,9 @@ func (downloader *GameDownloader) ProcessSingle(
 		return
 	}
 
-	logger = logger.With(zap.String("userId", command.UserId))
-	logger = logger.With(zap.String("archiveId", command.ArchiveId))
+	logger = logger.With(zap.String("userResource", command.UserResource))
+	logger = logger.With(zap.String("archiveMonth", command.ArchiveMonth))
 	logger = logger.With(zap.String("downloadId", command.DownloadId))
-	logger = logger.With(zap.String("username", command.Username))
-	logger = logger.With(zap.String("platform", string(command.Platform)))
-
 	logger.Info("Processing command")
 
 	downloadsTable := downloads.DownloadsTable{
@@ -129,8 +126,13 @@ func (downloader *GameDownloader) ProcessSingle(
 		DynamodbClient: dynamodbClient,
 	}
 
+	gamesTable := games.GamesTable{
+		Name:           downloader.gamesTableName,
+		DynamodbClient: dynamodbClient,
+	}
+
 	unsafeProcessSingle := func() (err error) {
-		archiveRecord, err := archivesTable.GetArchiveRecord(command.UserId, command.ArchiveId)
+		archiveRecord, err := archivesTable.GetArchiveRecord(command.UserResource, command.ArchiveMonth)
 
 		if err != nil {
 			logger.Error("impossible to get the archive record", zap.Error(err))
@@ -167,7 +169,7 @@ func (downloader *GameDownloader) ProcessSingle(
 		if len(monthInString) == 1 {
 			monthInString = "0" + monthInString
 		}
-		requestUrl.Path = "/pub/player/" + command.Username + "/games/" + strconv.Itoa(archiveRecord.Year) + "/" + monthInString
+		requestUrl.Path = command.UserResource + "/games/" + strconv.Itoa(archiveRecord.Year) + "/" + monthInString
 		url := requestUrl.String()
 		logger.Info("requesting games", zap.String("url", url))
 
@@ -238,11 +240,7 @@ func (downloader *GameDownloader) ProcessSingle(
 		var latestDownloadedGameRecord *games.GameRecord
 		if archiveRecord.Downloaded > 0 {
 			latestDownloadedGameRecord, err =
-				games.LatestGameIndex{
-					Name:           downloader.gamesByEndTimestampIndexName,
-					TableName:      downloader.gamesTableName,
-					DynamodbClient: dynamodbClient,
-				}.QueryByEndTimestamp(command.ArchiveId)
+				gamesTable.QueryByEndTimestamp(command.UserResource, command.ArchiveMonth)
 
 			if err != nil {
 				logger.Error("impossible to get the latest downloaded game", zap.Error(err))
@@ -259,14 +257,13 @@ func (downloader *GameDownloader) ProcessSingle(
 					logger.Warn("impossible to filter the pgn", zap.Error(errFromFiltering))
 					pgnString = chessDotComGame.Pgn
 				}
-				gameRecord := games.GameRecord{
-					UserId:       command.UserId,
-					ArchiveId:    command.ArchiveId,
-					GameId:       chessDotComGame.Url,
-					Resource:     chessDotComGame.Url,
-					Pgn:          pgnString,
-					EndTimestamp: chessDotComGame.EndTime,
-				}
+				gameRecord := games.NewGameRecord(
+					command.UserResource,
+					command.ArchiveMonth,
+					chessDotComGame.Url,
+					pgnString,
+					chessDotComGame.EndTime,
+				)
 				missingGameRecords = append(missingGameRecords, gameRecord)
 			}
 		}

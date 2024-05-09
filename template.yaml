@@ -95,7 +95,6 @@ Resources:
         DownloadsTableName: !GetAtt DynamoDB.Outputs.DownloadsTableName
         ArchivesTableName: !GetAtt DynamoDB.Outputs.ArchivesTableName
         GamesTableName: !GetAtt DynamoDB.Outputs.GamesTableName
-        GamesByEndTimestampIndexName: !GetAtt DynamoDB.Outputs.GamesByEndTimestampIndexName
         SearchesTableName: !GetAtt DynamoDB.Outputs.SearchesTableName
         ChessDotComUrl: "https://api.chess.com"
         DownloadInfoExpiresInSeconds: 900
@@ -119,7 +118,6 @@ Resources:
         DownloadGamesQueueUrl: !GetAtt SQS.Outputs.DownloadGamesQueueUrl
         SearchBoardQueueUrl: !GetAtt SQS.Outputs.SearchBoardQueueUrl
         DownloadsTableName: !GetAtt DynamoDB.Outputs.DownloadsTableName
-        UsersTableName: !GetAtt DynamoDB.Outputs.UsersTableName
         ArchivesTableName: !GetAtt DynamoDB.Outputs.ArchivesTableName
         SearchesTableName: !GetAtt DynamoDB.Outputs.SearchesTableName
         ChessDotComUrl: "https://api.chess.com"

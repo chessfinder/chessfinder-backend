@@ -53,7 +53,7 @@ var awsConfig = aws.Config{
 
 var finder = BoardFinder{
 	searchesTableName:    "chessfinder_dynamodb-searches",
-	gamesTableName:       "chessfinder_dynamodb-games",
+	gamesTableName:       "chessfinder_dynamodb-gamesV2",
 	searcher:             mockedBoardSearcher,
 	notificationTopicArn: "arn:aws:sns:us-east-1:000000000000:chessfinder_notification-Notifications.fifo",
 	awsConfig:            &awsConfig,
@@ -79,19 +79,19 @@ func Test_when_there_is_a_registered_search_BoardFinder_should_look_through_all_
 	startOfTest := time.Now().UTC()
 
 	var err error
-	userId := uuid.New().String()
+	userResource := uuid.New().String()
 	downloadStartedAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
-	searchId := searches.NewSearchId(userId, &downloadStartedAt, "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????")
+	searchId := searches.NewSearchId(userResource, &downloadStartedAt, "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????")
 	total := 0
 
-	if gameRecords, err := loadGameRecords(userId, searchId.String(), "testdata/2022-10.json"); assert.NoError(t, err) {
+	if gameRecords, err := loadGameRecords(userResource, searchId.String(), "testdata/2022-10.json"); assert.NoError(t, err) {
 		err = gamesTable.PutGameRecords(gameRecords)
 		assert.NoError(t, err)
 		total += len(gameRecords)
 
 	}
 
-	if gameRecords, err := loadGameRecords(userId, searchId.String(), "testdata/2022-11.json"); assert.NoError(t, err) {
+	if gameRecords, err := loadGameRecords(userResource, searchId.String(), "testdata/2022-11.json"); assert.NoError(t, err) {
 		err = gamesTable.PutGameRecords(gameRecords)
 		assert.NoError(t, err)
 		total += len(gameRecords)
@@ -124,11 +124,11 @@ func Test_when_there_is_a_registered_search_BoardFinder_should_look_through_all_
 						{
 							"searchId": "%s",
 							"board": "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????",
-							"userId": "%s"
+							"userResource": "%s"
 						}
 					`,
 				searchId,
-				userId,
+				userResource,
 			),
 			MessageId: "1",
 		}
@@ -160,10 +160,10 @@ func Test_when_there_is_no_registered_search_BoardFinder_should_skip(t *testing.
 	defer wiremockClient.Reset()
 
 	var err error
-	userId := uuid.New().String()
+	userResource := uuid.New().String()
 	searchId := uuid.New().String()
 
-	if gameRecords, err := loadGameRecords(userId, searchId, "testdata/2022-07_very_few_games.json"); assert.NoError(t, err) {
+	if gameRecords, err := loadGameRecords(userResource, searchId, "testdata/2022-07_very_few_games.json"); assert.NoError(t, err) {
 		err = gamesTable.PutGameRecords(gameRecords)
 		assert.NoError(t, err)
 	}
@@ -175,11 +175,11 @@ func Test_when_there_is_no_registered_search_BoardFinder_should_skip(t *testing.
 						{
 							"searchId": "%s",
 							"board": "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????",
-							"userId": "%s"
+							"userResource": "%s"
 						}
 					`,
 				searchId,
-				userId,
+				userResource,
 			),
 			MessageId: "1",
 		}
@@ -199,18 +199,18 @@ func Test_when_there_are_more_then_10_games_that_have_the_same_position_BoardFin
 	startOfTest := time.Now().UTC()
 
 	var err error
-	userId := uuid.New().String()
+	userResource := uuid.New().String()
 	downloadStartedAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
-	searchId := searches.NewSearchId(userId, &downloadStartedAt, "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????")
+	searchId := searches.NewSearchId(userResource, &downloadStartedAt, "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????")
 	total := 0
 
-	if gameRecords, err := loadGameRecords(userId, searchId.String(), "testdata/2022-07_repeating_games.json"); assert.NoError(t, err) {
+	if gameRecords, err := loadGameRecords(userResource, searchId.String(), "testdata/2022-07_repeating_games.json"); assert.NoError(t, err) {
 		err = gamesTable.PutGameRecords(gameRecords)
 		assert.NoError(t, err)
 		total += len(gameRecords)
 	}
 
-	if gameRecords, err := loadGameRecords(userId, searchId.String(), "testdata/2022-08.json"); assert.NoError(t, err) {
+	if gameRecords, err := loadGameRecords(userResource, searchId.String(), "testdata/2022-08.json"); assert.NoError(t, err) {
 		err = gamesTable.PutGameRecords(gameRecords)
 		assert.NoError(t, err)
 		total += len(gameRecords)
@@ -242,11 +242,11 @@ func Test_when_there_are_more_then_10_games_that_have_the_same_position_BoardFin
 						{
 							"searchId": "%s",
 							"board": "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????",
-							"userId": "%s"
+							"userResource": "%s"
 						}
 					`,
 				searchId,
-				userId,
+				userResource,
 			),
 			MessageId: "1",
 		}
@@ -286,7 +286,7 @@ func Test_when_there_are_more_then_10_games_that_have_the_same_position_BoardFin
 	assert.ElementsMatch(t, expectedMatchedGames, actualSearchRecord.Matched)
 }
 
-func loadGameRecords(userId string, archiveId string, fileRelativePath string) (gameRecords []games.GameRecord, err error) {
+func loadGameRecords(userResource string, archiveMonth string, fileRelativePath string) (gameRecords []games.GameRecord, err error) {
 
 	file, err := os.Open(fileRelativePath)
 	if err != nil {
@@ -305,14 +305,13 @@ func loadGameRecords(userId string, archiveId string, fileRelativePath string) (
 	}
 
 	for _, gameJson := range allGamesJson.Games {
-		gameRecord := games.GameRecord{
-			UserId:       userId,
-			ArchiveId:    archiveId,
-			GameId:       gameJson.Url,
-			Resource:     gameJson.Url,
-			Pgn:          gameJson.Pgn,
-			EndTimestamp: gameJson.EndTime,
-		}
+		gameRecord := games.NewGameRecord(
+			userResource,
+			archiveMonth,
+			gameJson.Url,
+			gameJson.Pgn,
+			gameJson.EndTime,
+		)
 
 		gameRecords = append(gameRecords, gameRecord)
 

@@ -9,22 +9,6 @@ Parameters:
     Description: The name of the stack
 
 Resources:
-  UsersTable:
-    Type: AWS::DynamoDB::Table
-    Properties:
-      TableName: !Sub "${TheStackName}-users"
-      AttributeDefinitions:
-        - AttributeName: username
-          AttributeType: S
-        - AttributeName: platform
-          AttributeType: S
-      KeySchema:
-        - AttributeName: username
-          KeyType: HASH
-        - AttributeName: platform
-          KeyType: RANGE
-      BillingMode: PAY_PER_REQUEST
-
   DownloadsTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -40,48 +24,35 @@ Resources:
         AttributeName: expires_at
         Enabled: true
 
-  GamesTable:
+  GamesTableV2:
     Type: AWS::DynamoDB::Table
     Properties:
-      TableName: !Sub "${TheStackName}-games"
+      TableName: !Sub "${TheStackName}-gamesV2"
       AttributeDefinitions:
-        - AttributeName: user_id
+        - AttributeName: user_resource
           AttributeType: S
         - AttributeName: game_id
           AttributeType: S
-        - AttributeName: archive_id
-          AttributeType: S
-        - AttributeName: end_timestamp
-          AttributeType: N
       KeySchema:
-        - AttributeName: user_id
+        - AttributeName: user_resource
           KeyType: HASH
         - AttributeName: game_id
           KeyType: RANGE
-      GlobalSecondaryIndexes:
-        - IndexName: !Sub "${TheStackName}-gamesByEndTimestamp"
-          KeySchema:
-            - AttributeName: archive_id
-              KeyType: HASH
-            - AttributeName: end_timestamp
-              KeyType: RANGE
-          Projection:
-            ProjectionType: ALL
       BillingMode: PAY_PER_REQUEST
 
-  ArchivesTable:
+  ArchivesTableV2:
     Type: AWS::DynamoDB::Table
     Properties:
-      TableName: !Sub "${TheStackName}-archives"
+      TableName: !Sub "${TheStackName}-archivesV2"
       AttributeDefinitions:
-        - AttributeName: user_id
+        - AttributeName: user_resource
           AttributeType: S
-        - AttributeName: archive_id
+        - AttributeName: archive_month
           AttributeType: S
       KeySchema:
-        - AttributeName: user_id
+        - AttributeName: user_resource
           KeyType: HASH
-        - AttributeName: archive_id
+        - AttributeName: archive_month
           KeyType: RANGE
       BillingMode: PAY_PER_REQUEST
 
@@ -101,23 +72,15 @@ Resources:
         Enabled: true
 
 Outputs:
-  UsersTableName:
-    Description: "Users Table Name"
-    Value: !Ref UsersTable
   DownloadsTableName:
     Description: "Downloads Table Name"
     Value: !Ref DownloadsTable
   GamesTableName:
     Description: "Games Table Name"
-    Value: !Ref GamesTable
-  GamesByEndTimestampIndexName:
-    Description: "Games By End Timestamp Index Name"
-     # this is a shame that we have to hardcode this
-    # Value: "!GetAtt ???.0.IndexName"
-    Value: !Sub "${TheStackName}-gamesByEndTimestamp"
+    Value: !Ref GamesTableV2
   ArchivesTableName:
     Description: "Archives Table Name"
-    Value: !Ref ArchivesTable
+    Value: !Ref ArchivesTableV2
   SearchesTableName:
     Description: "Searches Table Name"
     Value: !Ref SearchesTable

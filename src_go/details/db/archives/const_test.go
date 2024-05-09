@@ -6,7 +6,7 @@ import (
 	"github.com/aws/aws-sdk-go/service/dynamodb"
 )
 
-const archivesTableName = "chessfinder_dynamodb-archives"
+const archivesTableName = "chessfinder_dynamodb-archivesV2"
 
 var awsConfig = aws.Config{
 	Region:     aws.String("us-east-1"),

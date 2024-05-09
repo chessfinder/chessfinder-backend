@@ -16,15 +16,15 @@ import (
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/archives"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/downloads"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/searches"
-	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/users"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/logging"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/metrics"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/queue"
 	"go.uber.org/zap"
 )
 
+const UserResourcePrefix = "https://api.chess.com/pub/player/"
+
 type SearchRegistrar struct {
-	usersTableName      string
 	archivesTableName   string
 	downloadsTableName  string
 	searchesTableName   string
@@ -84,7 +84,7 @@ func (registrar *SearchRegistrar) RegisterSearchRequest(event *events.APIGateway
 
 	searchRequest.Username = strings.ToLower(searchRequest.Username)
 
-	logger = logger.With(zap.String("username", searchRequest.Username), zap.String("platform", searchRequest.Platform))
+	logger = logger.With(zap.String("username", searchRequest.Username))
 	logger = logger.With(zap.String("board", searchRequest.Board))
 
 	logger.Info("validating board")
@@ -97,33 +97,15 @@ func (registrar *SearchRegistrar) RegisterSearchRequest(event *events.APIGateway
 		return
 	}
 
-	logger.Info("fetching user from db", zap.String("user", searchRequest.Username))
-	user, err := users.UsersTable{
-		Name:           registrar.usersTableName,
-		DynamodbClient: dynamodbClient,
-	}.GetUserRecord(searchRequest.Username, users.Platform(searchRequest.Platform))
-
-	if err != nil {
-		logger.Error("error while getting user from db", zap.Error(err))
-		return
-	}
-
-	if user == nil {
-		err = ProfileIsNotCached(searchRequest.Username, searchRequest.Platform)
-		logger.Info("profile is not cached")
-		return
-	}
-
-	logger = logger.With(zap.String("userId", user.UserId))
-
 	logger.Info("fetching download record ...")
+	userResource := UserResourcePrefix + searchRequest.Username
 
 	searchesTable := searches.SearchesTable{
 		Name:           registrar.searchesTableName,
 		DynamodbClient: dynamodbClient,
 	}
 
-	downloadId := downloads.NewDownloadId(user.UserId)
+	downloadId := downloads.NewDownloadId(userResource)
 	exisitngDownload, err := downloads.DownloadsTable{
 		Name:           registrar.downloadsTableName,
 		DynamodbClient: dynamodbClient,
@@ -142,7 +124,7 @@ func (registrar *SearchRegistrar) RegisterSearchRequest(event *events.APIGateway
 		exisitngDownloadStartedAt = &exisitngDownload.StartAt
 	}
 
-	exisitngSearchId := searches.NewSearchId(user.UserId, exisitngDownloadStartedAt, searchRequest.Board)
+	exisitngSearchId := searches.NewSearchId(userResource, exisitngDownloadStartedAt, searchRequest.Board)
 	exisitngSearch, err := searchesTable.GetSearchRecord(exisitngSearchId.String())
 	if err != nil {
 		logger.Error("error while getting search record", zap.Error(err))
@@ -172,7 +154,7 @@ func (registrar *SearchRegistrar) RegisterSearchRequest(event *events.APIGateway
 		archives.ArchivesTable{
 			Name:           registrar.archivesTableName,
 			DynamodbClient: dynamodbClient,
-		}.GetArchiveRecords(user.UserId)
+		}.GetArchiveRecords(userResource)
 
 	if err != nil {
 		return
@@ -184,12 +166,12 @@ func (registrar *SearchRegistrar) RegisterSearchRequest(event *events.APIGateway
 	}
 
 	if downloadedGames == 0 {
-		logger.Info("no game available", zap.String("user", user.UserId))
-		err = NoGameAvailable(user.Username)
+		logger.Info("no game available")
+		err = NoGameAvailable(userResource)
 		return
 	}
 
-	searchId := searches.NewSearchId(user.UserId, exisitngDownloadStartedAt, searchRequest.Board)
+	searchId := searches.NewSearchId(userResource, exisitngDownloadStartedAt, searchRequest.Board)
 	logger = logger.With(zap.String("searchResultId", searchId.String()))
 	now := time.Now()
 
@@ -206,9 +188,9 @@ func (registrar *SearchRegistrar) RegisterSearchRequest(event *events.APIGateway
 	logger.Info("sending search board command")
 
 	searchBoardCommand := queue.SearchBoardCommand{
-		UserId:   user.UserId,
-		SearchId: searchId.String(),
-		Board:    searchRequest.Board,
+		UserResource: userResource,
+		SearchId:     searchId.String(),
+		Board:        searchRequest.Board,
 	}
 
 	searchBoardCommandJson, err := json.Marshal(searchBoardCommand)
@@ -221,7 +203,7 @@ func (registrar *SearchRegistrar) RegisterSearchRequest(event *events.APIGateway
 		QueueUrl:    aws.String(registrar.searchBoardQueueUrl),
 		//fixme this should be the boeard, but that makes the test flaky. in test we need to wait for the message to be processed and forgotten by SQS. To overcome this we should generate valid boead each time. That will break the restriction of deduplication.
 		MessageDeduplicationId: aws.String(searchBoardCommand.SearchId),
-		MessageGroupId:         aws.String(user.UserId),
+		MessageGroupId:         aws.String(userResource),
 	}
 
 	_, err = svc.SendMessage(sendMessageInput)

@@ -8,7 +8,6 @@ import (
 
 type SearchRequest struct {
 	Username string `json:"username"`
-	Platform string `json:"platform"`
 	Board    string `json:"board"`
 }
 

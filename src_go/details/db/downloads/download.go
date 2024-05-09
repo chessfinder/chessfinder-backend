@@ -44,8 +44,8 @@ type DownloadId struct {
 
 func (id DownloadId) String() string { return id.value }
 
-func NewDownloadId(userId string) DownloadId {
-	hash := sha256.Sum256([]byte(userId))
+func NewDownloadId(userResource string) DownloadId {
+	hash := sha256.Sum256([]byte(userResource))
 	id := hex.EncodeToString(hash[:])
 	return DownloadId{value: id}
 }

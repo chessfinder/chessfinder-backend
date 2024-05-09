@@ -5,5 +5,5 @@ type ChessDotComArchives struct {
 }
 
 type ChessDotComProfile struct {
-	UserId string `json:"@id"`
+	UserResource string `json:"@id"`
 }

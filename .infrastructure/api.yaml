@@ -25,9 +25,6 @@ Parameters:
 
   DownloadsTableName:
     Type: String
-  
-  UsersTableName:
-    Type: String
 
   ArchivesTableName:
     Type: String
@@ -147,7 +144,6 @@ Resources:
           DOWNLOAD_GAMES_QUEUE_URL: !Ref DownloadGamesQueueUrl
           CHESS_DOT_COM_URL: !Ref ChessDotComUrl
           DOWNLOADS_TABLE_NAME: !Ref DownloadsTableName
-          USERS_TABLE_NAME: !Ref UsersTableName
           ARCHIVES_TABLE_NAME: !Ref ArchivesTableName
           DOWNLOAD_INFO_EXPIRES_IN_SECONDS: !Ref DownloadInfoExpiresInSeconds
           NOTIFICATION_TOPIC_ARN: !Ref NotificationTopicArn
@@ -218,7 +214,6 @@ Resources:
       Handler: bootstrap
       Environment:
         Variables:
-          USERS_TABLE_NAME: !Ref UsersTableName
           CHESSFINDER_VALIDATION_CORE_FUNCTION_NAME: !Ref ChessfinderValidationCoreFunctionName
           ARCHIVES_TABLE_NAME: !Ref ArchivesTableName
           DOWNLOADS_TABLE_NAME: !Ref DownloadsTableName

@@ -32,10 +32,6 @@ Parameters:
   GamesTableName:
     Type: String
     Description: DynamoDB table for games 
-  
-  GamesByEndTimestampIndexName:
-    Type: String
-    Description: DynamoDB index for games by end timestamp
 
   SearchesTableName:
     Type: String
@@ -85,7 +81,6 @@ Resources:
           ARCHIVES_TABLE_NAME: !Ref ArchivesTableName
           GAMES_TABLE_NAME: !Ref GamesTableName
           DOWNLOAD_INFO_EXPIRES_IN_SECONDS: !Ref DownloadInfoExpiresInSeconds
-          GAMES_BY_END_TIMESTAMP_INDEX_NAME: !Ref GamesByEndTimestampIndexName
           NOTIFICATION_TOPIC_ARN: !Ref NotificationTopicArn
       Role: !Ref ChessfinderLambdaRoleArn
       LoggingConfig:

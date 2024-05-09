@@ -6,20 +6,16 @@ import (
 	"github.com/aws/aws-sdk-go/service/dynamodb/dynamodbattribute"
 )
 
-type LatestGameIndex struct {
-	Name           string
-	TableName      string
-	DynamodbClient *dynamodb.DynamoDB
-}
-
-func (index LatestGameIndex) QueryByEndTimestamp(archiveId string) (game *GameRecord, err error) {
-	items, err := index.DynamodbClient.Query(&dynamodb.QueryInput{
-		TableName:              aws.String(index.TableName),
-		IndexName:              aws.String(index.Name),
-		KeyConditionExpression: aws.String("archive_id = :archive_id"),
+func (table GamesTable) QueryByEndTimestamp(userResource string, archiveResource string) (game *GameRecord, err error) {
+	items, err := table.DynamodbClient.Query(&dynamodb.QueryInput{
+		TableName:              aws.String(table.Name),
+		KeyConditionExpression: aws.String("user_resource = :user_resource AND begins_with(game_id, :archive_resource)"),
 		ExpressionAttributeValues: map[string]*dynamodb.AttributeValue{
-			":archive_id": {
-				S: aws.String(archiveId),
+			":user_resource": {
+				S: aws.String(userResource),
+			},
+			":archive_resource": {
+				S: aws.String(archiveResource),
 			},
 		},
 		ScanIndexForward: aws.Bool(false),

@@ -14,8 +14,8 @@ import (
 )
 
 func Test_ArchiveTable_should_get_the_archive_record_from_the_table(t *testing.T) {
-	userId := uuid.New().String()
-	archiveId := uuid.New().String()
+	userResource := uuid.New().String()
+	archiveMonth := "2023/10"
 	resource := uuid.New().String()
 	year := 2023
 	month := time.October
@@ -23,8 +23,8 @@ func Test_ArchiveTable_should_get_the_archive_record_from_the_table(t *testing.T
 	downloaded := 123
 
 	archive := ArchiveRecord{
-		UserId:       userId,
-		ArchiveId:    archiveId,
+		UserResource: userResource,
+		ArchiveMonth: archiveMonth,
 		Resource:     resource,
 		Year:         year,
 		Month:        int(month),
@@ -41,7 +41,7 @@ func Test_ArchiveTable_should_get_the_archive_record_from_the_table(t *testing.T
 	})
 	assert.NoError(t, err)
 
-	actualArchive, err := archivesTable.GetArchiveRecord(userId, archiveId)
+	actualArchive, err := archivesTable.GetArchiveRecord(userResource, archiveMonth)
 	assert.NoError(t, err)
 	assert.NotNil(t, actualArchive)
 
@@ -51,9 +51,9 @@ func Test_ArchiveTable_should_get_the_archive_record_from_the_table(t *testing.T
 }
 
 func Test_ArchiveTable_should_get_all_the_archive_records_for_the_given_user(t *testing.T) {
-	userId := uuid.New().String()
+	userResource := uuid.New().String()
 
-	archiveId1 := uuid.New().String()
+	archiveMonth1 := "2023/10"
 	resource1 := uuid.New().String()
 	year1 := 2023
 	month1 := time.October
@@ -61,8 +61,8 @@ func Test_ArchiveTable_should_get_all_the_archive_records_for_the_given_user(t *
 	downloaded1 := 123
 
 	archive1 := ArchiveRecord{
-		UserId:       userId,
-		ArchiveId:    archiveId1,
+		UserResource: userResource,
+		ArchiveMonth: archiveMonth1,
 		Resource:     resource1,
 		Year:         year1,
 		Month:        int(month1),
@@ -79,7 +79,7 @@ func Test_ArchiveTable_should_get_all_the_archive_records_for_the_given_user(t *
 	})
 	assert.NoError(t, err)
 
-	archiveId2 := uuid.New().String()
+	archiveMonth2 := "2024/11"
 	resource2 := uuid.New().String()
 	year2 := 2024
 	month2 := time.November
@@ -87,8 +87,8 @@ func Test_ArchiveTable_should_get_all_the_archive_records_for_the_given_user(t *
 	downloaded2 := 456
 
 	archive2 := ArchiveRecord{
-		UserId:       userId,
-		ArchiveId:    archiveId2,
+		UserResource: userResource,
+		ArchiveMonth: archiveMonth2,
 		Resource:     resource2,
 		Year:         year2,
 		Month:        int(month2),
@@ -105,7 +105,7 @@ func Test_ArchiveTable_should_get_all_the_archive_records_for_the_given_user(t *
 	})
 	assert.NoError(t, err)
 
-	actualArchives, err := archivesTable.GetArchiveRecords(userId)
+	actualArchives, err := archivesTable.GetArchiveRecords(userResource)
 	assert.NoError(t, err)
 	assert.NotNil(t, actualArchives)
 
@@ -118,13 +118,14 @@ func Test_ArchiveTable_should_persist_an_archive_record_into_the_table(t *testin
 	var err error
 
 	username := uuid.New().String()
-	userId := fmt.Sprintf("https://api.chess.com/pub/player/%v", username)
+	userResource := fmt.Sprintf("https://api.chess.com/pub/player/%v", username)
 
+	archiveMonth_2021_10 := "2021/10"
 	archiveId_2021_10 := fmt.Sprintf("https://api.chess.com/pub/player/%v/games/2021/10", username)
 
 	archive_2021_10 := ArchiveRecord{
-		UserId:       userId,
-		ArchiveId:    archiveId_2021_10,
+		UserResource: userResource,
+		ArchiveMonth: archiveMonth_2021_10,
 		Resource:     archiveId_2021_10,
 		Year:         2021,
 		Month:        10,
@@ -138,16 +139,17 @@ func Test_ArchiveTable_should_persist_an_archive_record_into_the_table(t *testin
 	archive_2021_10_items, err := archivesTable.DynamodbClient.GetItem(&dynamodb.GetItemInput{
 		TableName: aws.String(archivesTable.Name),
 		Key: map[string]*dynamodb.AttributeValue{
-			"user_id": {
-				S: aws.String(userId),
+			"user_resource": {
+				S: aws.String(userResource),
 			},
-			"archive_id": {
-				S: aws.String(archiveId_2021_10),
+			"archive_month": {
+				S: aws.String(archiveMonth_2021_10),
 			},
 		},
 	})
 
 	assert.NoError(t, err)
+	assert.NotEmpty(t, archive_2021_10_items.Item)
 
 	actualArchive_2021_10 := ArchiveRecord{}
 	err = dynamodbattribute.UnmarshalMap(archive_2021_10_items.Item, &actualArchive_2021_10)
@@ -162,13 +164,14 @@ func Test_ArchiveTable_should_persist_all_the_archive_records_at_once_into_the_t
 	var err error
 
 	username := uuid.New().String()
-	userId := fmt.Sprintf("https://api.chess.com/pub/player/%v", username)
+	userResource := fmt.Sprintf("https://api.chess.com/pub/player/%v", username)
 
+	archiveMonth_2021_10 := "2021/10"
 	archiveId_2021_10 := fmt.Sprintf("https://api.chess.com/pub/player/%v/games/2021/10", username)
 
 	archive_2021_10 := ArchiveRecord{
-		UserId:       userId,
-		ArchiveId:    archiveId_2021_10,
+		UserResource: userResource,
+		ArchiveMonth: archiveMonth_2021_10,
 		Resource:     archiveId_2021_10,
 		Year:         2021,
 		Month:        10,
@@ -176,11 +179,12 @@ func Test_ArchiveTable_should_persist_all_the_archive_records_at_once_into_the_t
 		Downloaded:   0,
 	}
 
+	archiveMonth_2021_11 := "2021/11"
 	archiveId_2021_11 := fmt.Sprintf("https://api.chess.com/pub/player/%v/games/2021/11", username)
 
 	archive_2021_11 := ArchiveRecord{
-		UserId:       userId,
-		ArchiveId:    archiveId_2021_11,
+		UserResource: userResource,
+		ArchiveMonth: archiveMonth_2021_11,
 		Resource:     archiveId_2021_11,
 		Year:         2021,
 		Month:        11,
@@ -194,11 +198,11 @@ func Test_ArchiveTable_should_persist_all_the_archive_records_at_once_into_the_t
 	archive_2021_10_items, err := archivesTable.DynamodbClient.GetItem(&dynamodb.GetItemInput{
 		TableName: aws.String(archivesTable.Name),
 		Key: map[string]*dynamodb.AttributeValue{
-			"user_id": {
-				S: aws.String(userId),
+			"user_resource": {
+				S: aws.String(userResource),
 			},
-			"archive_id": {
-				S: aws.String(archiveId_2021_10),
+			"archive_month": {
+				S: aws.String(archiveMonth_2021_10),
 			},
 		},
 	})
@@ -216,11 +220,11 @@ func Test_ArchiveTable_should_persist_all_the_archive_records_at_once_into_the_t
 	archive_2021_11_items, err := archivesTable.DynamodbClient.GetItem(&dynamodb.GetItemInput{
 		TableName: aws.String(archivesTable.Name),
 		Key: map[string]*dynamodb.AttributeValue{
-			"user_id": {
-				S: aws.String(userId),
+			"user_resource": {
+				S: aws.String(userResource),
 			},
-			"archive_id": {
-				S: aws.String(archiveId_2021_11),
+			"archive_month": {
+				S: aws.String(archiveMonth_2021_11),
 			},
 		},
 	})
@@ -242,7 +246,7 @@ func Test_ArchiveTable_should_persist_a_lot_of_archive_records_into_the_table(t 
 
 	totalArchiveCount := 1000
 	username := uuid.New().String()
-	userId := fmt.Sprintf("https://api.chess.com/pub/player/%v", username)
+	userResource := fmt.Sprintf("https://api.chess.com/pub/player/%v", username)
 	resource := fmt.Sprintf("https://api.chess.com/pub/player/%v/games/2021/10", username)
 	year := 2021
 	month := 10
@@ -252,10 +256,10 @@ func Test_ArchiveTable_should_persist_a_lot_of_archive_records_into_the_table(t 
 	archives := make([]ArchiveRecord, totalArchiveCount)
 
 	for i := 0; i < totalArchiveCount; i++ {
-		archiveId := uuid.New().String()
+		archiveResource := uuid.New().String()
 		archive := ArchiveRecord{
-			UserId:       userId,
-			ArchiveId:    archiveId,
+			UserResource: userResource,
+			ArchiveMonth: archiveResource,
 			Resource:     resource,
 			Year:         year,
 			Month:        month,
@@ -276,10 +280,10 @@ func Test_ArchiveTable_should_persist_a_lot_of_archive_records_into_the_table(t 
 
 		archiveRecordsItems, err := dynamodbClient.Query(&dynamodb.QueryInput{
 			TableName:              aws.String(archivesTable.Name),
-			KeyConditionExpression: aws.String("user_id = :user_id"),
+			KeyConditionExpression: aws.String("user_resource = :user_resource"),
 			ExpressionAttributeValues: map[string]*dynamodb.AttributeValue{
-				":user_id": {
-					S: aws.String(userId),
+				":user_resource": {
+					S: aws.String(userResource),
 				},
 			},
 			Limit:             aws.Int64(100),
