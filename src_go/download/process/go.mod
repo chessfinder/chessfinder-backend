@@ -3,12 +3,13 @@ module github.com/chessfinder/chessfinder-faster-backend/src_go/download/process
 go 1.21.1
 
 require (
-	github.com/aws/aws-lambda-go v1.41.0
-	github.com/aws/aws-sdk-go v1.46.1
+	github.com/aws/aws-lambda-go v1.43.0
+	github.com/aws/aws-sdk-go v1.49.13
 	github.com/chessfinder/chessfinder-faster-backend/src_go/details/db v0.0.0-20231013195809-b1378607bcce
 	github.com/chessfinder/chessfinder-faster-backend/src_go/details/logging v0.0.0-00010101000000-000000000000
 	github.com/chessfinder/chessfinder-faster-backend/src_go/details/metrics v0.0.0-00010101000000-000000000000
-	github.com/chessfinder/chessfinder-faster-backend/src_go/details/queue v0.0.0-20231013195809-b1378607bcce
+	github.com/chessfinder/chessfinder-faster-backend/src_go/details/notification v0.0.0-20240510185810-997e0d0d70fb
+	github.com/chessfinder/chessfinder-faster-backend/src_go/details/queue v0.0.0-20231216145356-18e6f1386687
 	github.com/google/uuid v1.3.1
 	github.com/stretchr/testify v1.8.4
 	github.com/wiremock/go-wiremock v1.8.0
@@ -23,7 +24,6 @@ require (
 	go.uber.org/multierr v1.10.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
-
 
 replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/api => ../../details/api
 
