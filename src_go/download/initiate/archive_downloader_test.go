@@ -241,21 +241,24 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_archives_fo
 	assert.NoError(t, err)
 
 	command_2021_10 := queue.DownloadGamesCommand{
-		UserResource: userResource,
-		ArchiveMonth: "2021/10",
-		DownloadId:   downloadId,
+		UserResource:    userResource,
+		ArchiveMonth:    "2021/10",
+		ArchiveResource: archiveResource_2021_10,
+		DownloadId:      downloadId,
 	}
 
 	command_2021_11 := queue.DownloadGamesCommand{
-		UserResource: userResource,
-		ArchiveMonth: "2021/11",
-		DownloadId:   downloadId,
+		UserResource:    userResource,
+		ArchiveMonth:    "2021/11",
+		ArchiveResource: archiveResource_2021_11,
+		DownloadId:      downloadId,
 	}
 
 	command_2021_12 := queue.DownloadGamesCommand{
-		UserResource: userResource,
-		ArchiveMonth: "2021/12",
-		DownloadId:   downloadId,
+		UserResource:    userResource,
+		ArchiveMonth:    "2021/12",
+		ArchiveResource: archiveId_2021_12,
+		DownloadId:      downloadId,
 	}
 
 	expectedCommands := []queue.DownloadGamesCommand{
@@ -450,15 +453,17 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_partially_downl
 	assert.NoError(t, err)
 
 	command_2021_10 := queue.DownloadGamesCommand{
-		UserResource: userResource,
-		ArchiveMonth: "2021/10",
-		DownloadId:   downloadId,
+		UserResource:    userResource,
+		ArchiveMonth:    "2021/10",
+		ArchiveResource: archiveResource_2021_10,
+		DownloadId:      downloadId,
 	}
 
 	command_2021_11 := queue.DownloadGamesCommand{
-		UserResource: userResource,
-		ArchiveMonth: "2021/11",
-		DownloadId:   downloadId,
+		UserResource:    userResource,
+		ArchiveMonth:    "2021/11",
+		ArchiveResource: archiveResource_2021_11,
+		DownloadId:      downloadId,
 	}
 
 	expectedCommands := []queue.DownloadGamesCommand{

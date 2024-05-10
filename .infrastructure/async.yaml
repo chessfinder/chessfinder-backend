@@ -17,10 +17,6 @@ Parameters:
     Type: String
     Description: Lambda function for searching
   
-  ChessDotComUrl:
-    Type: String
-    Description: URL for chess.com API
-  
   DownloadsTableName:
     Type: String
     Description: DynamoDB table for downloads
@@ -76,7 +72,6 @@ Resources:
       Environment:
         Variables:
           THE_STACK_NAME: !Ref TheStackName
-          CHESS_DOT_COM_URL: !Ref ChessDotComUrl
           DOWNLOADS_TABLE_NAME: !Ref DownloadsTableName
           ARCHIVES_TABLE_NAME: !Ref ArchivesTableName
           GAMES_TABLE_NAME: !Ref GamesTableName

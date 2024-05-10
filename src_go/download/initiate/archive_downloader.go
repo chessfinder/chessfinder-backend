@@ -390,9 +390,10 @@ func (downloader ArchiveDownloader) publishDownloadGameCommands(
 	for _, archive := range allArchives {
 		logger := logger.With(zap.String("archiveResource", archive.Resource))
 		command := queue.DownloadGamesCommand{
-			UserResource: profile.UserResource,
-			ArchiveMonth: archive.ArchiveMonth,
-			DownloadId:   downloadRecords.DownloadId.String(),
+			UserResource:    profile.UserResource,
+			ArchiveMonth:    archive.ArchiveMonth,
+			ArchiveResource: archive.Resource,
+			DownloadId:      downloadRecords.DownloadId.String(),
 		}
 		var jsonBody []byte
 		jsonBody, err = json.Marshal(command)

@@ -31,7 +31,6 @@ var awsConfig = aws.Config{
 const chessDotComUrl = "http://0.0.0.0:18443"
 
 var downloader = GameDownloader{
-	chessDotComUrl:        chessDotComUrl,
 	notificationTopicArn:  "arn:aws:sns:us-east-1:000000000000:chessfinder_notification-Notifications.fifo",
 	downloadsTableName:    "chessfinder_dynamodb-downloads",
 	archivesTableName:     "chessfinder_dynamodb-archivesV2",
@@ -64,8 +63,8 @@ func Test_when_pgn_filtering_is_on_CommitDownloader_should_download_and_persist_
 
 	var err error
 	username := uuid.New().String()
-	userResource := fmt.Sprintf("/pub/player/%v", username)
-	archiveResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%s/2022/08", username)
+	userResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%v", username)
+	archiveResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%s/games/2022/08", username)
 
 	archiveRecord := archives.ArchiveRecord{
 		UserResource: userResource,
@@ -160,12 +159,14 @@ func Test_when_pgn_filtering_is_on_CommitDownloader_should_download_and_persist_
 				{
 					"userResource": "%s",
 					"archiveMonth": "%s",
+					"archiveResource": "%s",
 					"downloadId": "%s",
 					"hehe": "💣"
 				}
 			`,
 				userResource,
 				"2022/08",
+				archiveResource,
 				downloadId,
 			),
 			MessageId: "1",
@@ -230,8 +231,8 @@ func Test_when_archive_is_partially_downloaded_CommitDownloader_should_download_
 
 	var err error
 	username := uuid.New().String()
-	userResource := fmt.Sprintf("/pub/player/%v", username)
-	archiveResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%s/2022/08", username)
+	userResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%v", username)
+	archiveResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%s/games/2022/08", username)
 
 	lastDownloadedAt := db.Zuludatetime(time.Date(2022, 8, 2, 8, 45, 21, 0, time.UTC))
 
@@ -331,12 +332,14 @@ func Test_when_archive_is_partially_downloaded_CommitDownloader_should_download_
 				{
 					"userResource": "%s",
 					"archiveMonth": "%s",
+					"archiveResource": "%s",
 					"downloadId": "%s",
 					"hehe": "💣"
 				}
 			`,
 				userResource,
 				"2022/08",
+				archiveResource,
 				downloadId,
 			),
 			MessageId: "1",
@@ -402,8 +405,8 @@ func Test_when_archive_is_reset_yet_partially_downloaded_CommitDownloader_should
 
 	var err error
 	username := uuid.New().String()
-	userResource := fmt.Sprintf("/pub/player/%v", username)
-	archiveResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%s/2022/08", username)
+	userResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%v", username)
+	archiveResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%s/games/2022/08", username)
 
 	archiveRecord := archives.ArchiveRecord{
 		UserResource: userResource,
@@ -525,12 +528,14 @@ func Test_when_archive_is_reset_yet_partially_downloaded_CommitDownloader_should
 				{
 					"userResource": "%s",
 					"archiveMonth": "%s",
+					"archiveResource": "%s",
 					"downloadId": "%s",
 					"hehe": "💣"
 				}
 			`,
 				userResource,
 				"2022/08",
+				archiveResource,
 				downloadId,
 			),
 			MessageId: "1",
@@ -596,8 +601,8 @@ func Test_when_archive_is_not_downloaded_CommitDownloader_should_download_all_ga
 	var err error
 
 	username := uuid.New().String()
-	userResource := fmt.Sprintf("/pub/player/%v", username)
-	archiveResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%s/2022/08", username)
+	userResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%v", username)
+	archiveResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%s/games/2022/08", username)
 
 	archiveRecord := archives.ArchiveRecord{
 		UserResource: userResource,
@@ -692,12 +697,14 @@ func Test_when_archive_is_not_downloaded_CommitDownloader_should_download_all_ga
 				{
 					"userResource": "%s",
 					"archiveMonth": "%s",
+					"archiveResource": "%s",
 					"downloadId": "%s",
 					"hehe": "💣"
 				}
 			`,
 				userResource,
 				"2022/08",
+				archiveResource,
 				downloadId,
 			),
 			MessageId: "1",
@@ -764,8 +771,8 @@ func Test_when_archive_is_fully_downloaded_CommitDownloader_should_skip_the_proc
 	var err error
 
 	username := uuid.New().String()
-	userResource := fmt.Sprintf("/pub/player/%v", username)
-	archiveResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%s/2022/08", username)
+	userResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%v", username)
+	archiveResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%s/games/2022/08", username)
 
 	lastDownloadedAt := db.Zuludatetime(time.Date(2023, 8, 2, 8, 45, 21, 0, time.UTC))
 
@@ -814,12 +821,14 @@ func Test_when_archive_is_fully_downloaded_CommitDownloader_should_skip_the_proc
 				{
 					"userResource": "%s",
 					"archiveMonth": "%s",
+					"archiveResource": "%s",
 					"downloadId": "%s",
 					"hehe": "💣"
 				}
 			`,
 				userResource,
 				"2022/08",
+				archiveResource,
 				downloadId,
 			),
 			MessageId: "1",
@@ -869,7 +878,8 @@ func Test_when_archive_does_not_exists_CommitDownloader_should_skip_the_process(
 
 	var err error
 	username := uuid.New().String()
-	userResource := fmt.Sprintf("/pub/player/%v", username)
+	userResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%v", username)
+	archiveResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%s/games/2022/08", username)
 
 	downloadId := downloads.NewDownloadId(userResource)
 	startedAt := db.Zuludatetime(startOfTest.Add(-10 * time.Hour))
@@ -903,12 +913,14 @@ func Test_when_archive_does_not_exists_CommitDownloader_should_skip_the_process(
 				{
 					"userResource": "%s",
 					"archiveMonth": "%s",
+					"archiveResource": "%s",
 					"downloadId": "%s",
 					"hehe": "💣"
 				}
 			`,
 				userResource,
 				"2022/08",
+				archiveResource,
 				downloadId,
 			),
 			MessageId: "1",

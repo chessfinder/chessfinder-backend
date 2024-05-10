@@ -96,7 +96,6 @@ Resources:
         ArchivesTableName: !GetAtt DynamoDB.Outputs.ArchivesTableName
         GamesTableName: !GetAtt DynamoDB.Outputs.GamesTableName
         SearchesTableName: !GetAtt DynamoDB.Outputs.SearchesTableName
-        ChessDotComUrl: "https://api.chess.com"
         DownloadInfoExpiresInSeconds: 900
         SearchInfoExpiresInSeconds: 900
     DependsOn: 

@@ -11,11 +11,6 @@ import (
 
 func main() {
 
-	chessDotComUrl, chessDotComUrlExists := os.LookupEnv("CHESS_DOT_COM_URL")
-	if !chessDotComUrlExists {
-		panic(errors.New("CHESS_DOT_COM_URL is missing"))
-	}
-
 	notificationTopicArn, notificationTopicArnExists := os.LookupEnv("NOTIFICATION_TOPIC_ARN")
 	if !notificationTopicArnExists {
 		panic(errors.New("NOTIFICATION_TOPIC_ARN is missing"))
@@ -57,7 +52,6 @@ func main() {
 	}
 
 	downloader := GameDownloader{
-		chessDotComUrl:        chessDotComUrl,
 		downloadsTableName:    downloadsTableName,
 		archivesTableName:     archivesTableName,
 		gamesTableName:        gamesTableName,

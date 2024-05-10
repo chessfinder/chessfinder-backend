@@ -5,8 +5,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/url"
-	"strconv"
 	"time"
 
 	"github.com/aws/aws-lambda-go/events"
@@ -26,7 +24,6 @@ import (
 )
 
 type GameDownloader struct {
-	chessDotComUrl        string
 	downloadsTableName    string
 	archivesTableName     string
 	gamesTableName        string
@@ -158,18 +155,8 @@ func (downloader *GameDownloader) ProcessSingle(
 		}
 
 		chessDotComGames := ChessDotComGames{}
-		// make this validation while reading envarionment variables
-		requestUrl, err := url.ParseRequestURI(downloader.chessDotComUrl)
-		if err != nil {
-			logger.Error("impossible to parse the chess.com url", zap.Error(err))
-			return
-		}
-		monthInString := strconv.Itoa(archiveRecord.Month)
-		if len(monthInString) == 1 {
-			monthInString = "0" + monthInString
-		}
-		requestUrl.Path = command.UserResource + "/games/" + strconv.Itoa(archiveRecord.Year) + "/" + monthInString
-		url := requestUrl.String()
+
+		url := command.ArchiveResource
 		logger.Info("requesting games", zap.String("url", url))
 
 		downloadGamesRequest, err := http.NewRequest("GET", url, nil)
