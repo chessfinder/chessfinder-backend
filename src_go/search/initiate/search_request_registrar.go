@@ -199,11 +199,10 @@ func (registrar *SearchRegistrar) RegisterSearchRequest(event *events.APIGateway
 	}
 
 	sendMessageInput := &sqs.SendMessageInput{
-		MessageBody: aws.String(string(searchBoardCommandJson)),
-		QueueUrl:    aws.String(registrar.searchBoardQueueUrl),
-		//fixme this should be the boeard, but that makes the test flaky. in test we need to wait for the message to be processed and forgotten by SQS. To overcome this we should generate valid boead each time. That will break the restriction of deduplication.
+		MessageBody:            aws.String(string(searchBoardCommandJson)),
+		QueueUrl:               aws.String(registrar.searchBoardQueueUrl),
 		MessageDeduplicationId: aws.String(searchBoardCommand.SearchId),
-		MessageGroupId:         aws.String(userResource),
+		MessageGroupId:         aws.String(searchBoardCommand.SearchId),
 	}
 
 	_, err = svc.SendMessage(sendMessageInput)
