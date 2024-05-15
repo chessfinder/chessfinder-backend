@@ -52,7 +52,7 @@ func (checker *DownloadStatusChecker) Check(event *events.APIGatewayV2HTTPReques
 	logger = logger.With(zap.String("downloadId", downloadId))
 
 	fasterDownloadIdDetected := false
-	if downloadIdPrefix := strings.Split(downloadId, "#")[0]; downloadIdPrefix == parallel_downloads.FasterDownloadIdPrefix {
+	if downloadIdPrefix := strings.Split(downloadId, "-")[0]; downloadIdPrefix == parallel_downloads.FasterDownloadIdPrefix {
 		fasterDownloadIdDetected = true
 	}
 

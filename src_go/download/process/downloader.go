@@ -82,7 +82,7 @@ func (downloader *GameDownloader) ProcessSingle(
 	logger = logger.With(zap.String("downloadId", command.DownloadId))
 
 	fasterDownloadIdDetected := false
-	if downloadIdPrefix := strings.Split(command.DownloadId, "#")[0]; downloadIdPrefix == parallel_downloads.FasterDownloadIdPrefix {
+	if downloadIdPrefix := strings.Split(command.DownloadId, "-")[0]; downloadIdPrefix == parallel_downloads.FasterDownloadIdPrefix {
 		fasterDownloadIdDetected = true
 	}
 
