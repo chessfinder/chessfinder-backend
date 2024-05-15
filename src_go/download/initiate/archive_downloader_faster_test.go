@@ -849,14 +849,18 @@ func Test_in_the_faster_download_mode_ArchiveDownloader_should_return_error_if_t
 	assert.Equal(t, http.StatusUnprocessableEntity, actualResponse.StatusCode, "Response status code is not 422!")
 	assert.JSONEq(t, expectedResponseBody, actualResponse.Body, "Response body is not as expected!")
 
-	lastNCommandsFromNotificationQueue, err := queue.GetLastNCommands(sqsClient, notificationQueueUrl, 1)
-	assert.NoError(t, err)
+	time.Sleep(1 * time.Second)
 
 	expectedNotification := fmt.Sprintf(
 		`{"requestId":"%s","message":"download games for %s"}`,
 		requestId,
 		username,
 	)
+
+	lastNCommandsFromNotificationQueue, err := queue.GetLastNCommands(sqsClient, notificationQueueUrl, 1)
+	assert.NoError(t, err)
+
+	assert.Len(t, lastNCommandsFromNotificationQueue, 1)
 	actualNotification := lastNCommandsFromNotificationQueue[0].Body
 
 	assert.Equal(t, expectedNotification, *actualNotification)
