@@ -89,7 +89,7 @@ Resources:
       LoggingConfig:
         LogFormat: JSON
         LogGroup: !Ref DownloadGamesLogs
-      ReservedConcurrentExecutions: 100
+      ReservedConcurrentExecutions: 50
     Type: AWS::Serverless::Function
 
   SearchBoardLogs:

@@ -710,14 +710,18 @@ func Test_ArchiveDownloader_should_return_error_if_user_is_not_found_in_chess_co
 	assert.NoError(t, err)
 	assert.Equal(t, true, verifyGetArchivesStub, "Stub of getting archives was not called!")
 
-	lastNCommandsFromNotificationQueue, err := queue.GetLastNCommands(sqsClient, notificationQueueUrl, 1)
-	assert.NoError(t, err)
+	time.Sleep(1 * time.Second)
 
 	expectedNotification := fmt.Sprintf(
 		`{"requestId":"%s","message":"download games for %s"}`,
 		requestId,
 		username,
 	)
+
+	lastNCommandsFromNotificationQueue, err := queue.GetLastNCommands(sqsClient, notificationQueueUrl, 1)
+	assert.NoError(t, err)
+
+	assert.Len(t, lastNCommandsFromNotificationQueue, 1)
 	actualNotification := lastNCommandsFromNotificationQueue[0].Body
 
 	assert.Equal(t, expectedNotification, *actualNotification)
