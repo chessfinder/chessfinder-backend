@@ -23,6 +23,35 @@ Resources:
       TimeToLiveSpecification:
         AttributeName: expires_at
         Enabled: true
+  
+  ParallelDownloads:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${TheStackName}-parallelDownloads"
+      AttributeDefinitions:
+        - AttributeName: download_id
+          AttributeType: S
+        - AttributeName: key
+          AttributeType: S
+        - AttributeName: user_resource
+          AttributeType: S
+        - AttributeName: start_at
+          AttributeType: S
+      KeySchema:
+        - AttributeName: download_id
+          KeyType: HASH
+        - AttributeName: key
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: !Sub "${TheStackName}-parallelDownloadsByUserResource"
+          Projection:
+              ProjectionType: ALL
+          KeySchema:
+            - KeyType: HASH 
+              AttributeName: user_resource
+            - KeyType: RANGE
+              AttributeName: start_at
+      BillingMode: PAY_PER_REQUEST
 
   GamesTableV2:
     Type: AWS::DynamoDB::Table
@@ -75,6 +104,14 @@ Outputs:
   DownloadsTableName:
     Description: "Downloads Table Name"
     Value: !Ref DownloadsTable
+  ParallelDownloadsTableName:
+    Description: "Parallel Downloads Table Name"
+    Value: !Ref ParallelDownloads
+  ParallelDownloadsByUserResourceIndexName:
+    Description: "Parallel Downloads By User Resource Index Name"
+    # this is a shame that we have to hardcode this
+    # Value: "!GetAtt Hashes.GlobalSecondaryIndexes.1.IndexName"
+    Value: !Sub "${TheStackName}-parallelDownloadsByUserResource"
   GamesTableName:
     Description: "Games Table Name"
     Value: !Ref GamesTableV2

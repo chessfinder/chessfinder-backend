@@ -43,3 +43,15 @@ src_go/download/initiate/bootstrap
 src_go/download/process/process
 src_go/download/process/process.zip
 src_go/download/process/bootstrap
+
+src_go/faster_download/check_status/check_status
+src_go/faster_download/check_status/check_status.zip
+src_go/faster_download/check_status/bootstrap
+
+src_go/faster_download/initiate/initiate
+src_go/faster_download/initiate/initiate.zip
+src_go/faster_download/initiate/bootstrap
+
+src_go/faster_download/process/process
+src_go/faster_download/process/process.zip
+src_go/faster_download/process/bootstrap

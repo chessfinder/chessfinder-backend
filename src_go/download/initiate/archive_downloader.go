@@ -18,6 +18,7 @@ import (
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/api"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/archives"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/downloads"
+	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/parallel_downloads"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/logging"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/metrics"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/notification"
@@ -26,14 +27,17 @@ import (
 )
 
 type ArchiveDownloader struct {
-	chessDotComUrl        string
-	awsConfig             *aws.Config
-	archivesTableName     string
-	downloadsTableName    string
-	downloadGamesQueueUrl string
-	metricsNamespace      string
-	notificationTopicArn  string
-	downloadInfoExpiresIn time.Duration
+	fasterDownloadParallelUnits              int
+	chessDotComUrl                           string
+	awsConfig                                *aws.Config
+	archivesTableName                        string
+	downloadsTableName                       string
+	parallelDownloadsTableName               string
+	parallelDownloadsByUserResourceIndexName string
+	downloadGamesQueueUrl                    string
+	metricsNamespace                         string
+	notificationTopicArn                     string
+	downloadInfoExpiresIn                    time.Duration
 }
 
 func (downloader *ArchiveDownloader) DownloadArchiveAndDistributeDownloadGameCommands(
@@ -105,25 +109,22 @@ func (downloader *ArchiveDownloader) DownloadArchiveAndDistributeDownloadGameCom
 	profile := *profileCandidate
 
 	logger = logger.With(zap.String("userResource", profile.UserResource))
+	logger = logger.With(zap.Int("fasterDownload", downloader.fasterDownloadParallelUnits))
 
-	logger.Info("checking for existing download record...")
+	now := time.Now()
 
-	downloadsTable := downloads.DownloadsTable{
-		Name:           downloader.downloadsTableName,
-		DynamodbClient: dynamodbClient,
-	}
-
-	existingDownloadRecord, err := downloadsTable.GetDownloadRecord(downloads.NewDownloadId(profile.UserResource).String())
-
+	existingDownloadRecordId, err := downloader.fetchValidDownloadRecordId(
+		profile.UserResource,
+		dynamodbClient,
+		logger,
+	)
 	if err != nil {
-		logger.Error("impossible to get the latest download record!", zap.Error(err))
 		return
 	}
 
-	now := time.Now()
-	if existingDownloadRecord != nil {
-		logger.Info("download record found", zap.String("downloadId", existingDownloadRecord.DownloadId.String()))
-		responseEvent, err = downloadIdToResponseEvent(existingDownloadRecord.DownloadId.String())
+	if existingDownloadRecordId != nil {
+		logger.Info("download record found", zap.String("downloadId", *existingDownloadRecordId))
+		responseEvent, err = downloadIdToResponseEvent(*existingDownloadRecordId)
 		if err != nil {
 			logger.Error("impossible to create the response event!", zap.Error(err))
 		}
@@ -164,25 +165,130 @@ func (downloader *ArchiveDownloader) DownloadArchiveAndDistributeDownloadGameCom
 		return
 	}
 
-	downloadId := downloads.NewDownloadId(profile.UserResource)
-	total := len(missingArchives) + len(partaillyDownloadedArchives)
-	downloadRecord := downloads.NewDownloadRecord(downloadId, total, now, downloader.downloadInfoExpiresIn)
-
-	err = downloadsTable.PutDownloadRecord(downloadRecord)
-
-	if err != nil {
-		logger.Error("impossible to persist the download record!", zap.Error(err))
-		return
-	}
-
-	err = downloader.publishDownloadGameCommands(logger, sqsClient, profile, downloadRecord, missingArchives, partaillyDownloadedArchives)
+	downloadId, err := downloader.persistDownloadRecord(profile.UserResource, now, missingArchives, partaillyDownloadedArchives, dynamodbClient, logger)
 	if err != nil {
 		return
 	}
 
-	responseEvent, err = downloadIdToResponseEvent(downloadId.String())
+	err = downloader.publishDownloadGameCommands(logger, sqsClient, profile, downloadId, missingArchives, partaillyDownloadedArchives)
+	if err != nil {
+		return
+	}
+
+	responseEvent, err = downloadIdToResponseEvent(downloadId)
 	if err != nil {
 		logger.Error("impossible to create the response event!", zap.Error(err))
+	}
+
+	return
+}
+
+func (downloader ArchiveDownloader) fetchValidDownloadRecordId(
+	userResource string,
+	dynamodbClient *dynamodb.DynamoDB,
+	logger *zap.Logger,
+) (downloadId *string, err error) {
+
+	if downloader.fasterDownloadParallelUnits == 0 {
+		logger.Info("checking for existing download record...")
+
+		downloadsTable := downloads.DownloadsTable{
+			Name:           downloader.downloadsTableName,
+			DynamodbClient: dynamodbClient,
+		}
+
+		if err != nil {
+			logger.Error("impossible to get the latest download record!", zap.Error(err))
+			return
+		}
+
+		var maybeExistingDownloadRecord *downloads.DownloadRecord
+		maybeExistingDownloadRecord, err = downloadsTable.GetDownloadRecord(downloads.NewDownloadId(userResource).String())
+		if err != nil {
+			logger.Error("impossible to get the download record!", zap.Error(err))
+			return
+		}
+		if maybeExistingDownloadRecord == nil {
+			return
+		}
+		existingDownloadRecordId := maybeExistingDownloadRecord.DownloadId.String()
+		downloadId = &existingDownloadRecordId
+	} else {
+		logger.Info("checking for still valid parallel download record...")
+		parallelDownloadsTable := parallel_downloads.DownloadsByUserResourceIndex{
+			TableName:      downloader.parallelDownloadsTableName,
+			IndexName:      downloader.parallelDownloadsByUserResourceIndexName,
+			DynamodbClient: dynamodbClient,
+		}
+
+		var maybeExistingDownloadRecord *parallel_downloads.DownloadSummaryRecord
+		maybeExistingDownloadRecord, err = parallelDownloadsTable.LatestDownloadSummary(userResource)
+		if err != nil {
+			logger.Error("impossible to get the latest download record!", zap.Error(err))
+			return
+		}
+		if maybeExistingDownloadRecord == nil {
+			return
+		}
+		existingDownloadRecordId := maybeExistingDownloadRecord.DownloadId.String()
+		logger.Info("found existing download record", zap.String("downloadId", existingDownloadRecordId))
+		now := time.Now()
+		existingDownloadRecordIsValidStill := maybeExistingDownloadRecord.StartAt.ToTime().Add(downloader.downloadInfoExpiresIn)
+		if existingDownloadRecordIsValidStill.Before(now) {
+			logger.Info("existing download record is not valid anymore", zap.Time("validTill", existingDownloadRecordIsValidStill), zap.Time("now", now))
+			return
+		}
+		downloadId = &existingDownloadRecordId
+
+	}
+	return
+}
+
+func (downloader ArchiveDownloader) persistDownloadRecord(
+	userResource string,
+	now time.Time,
+	missingArchives []archives.ArchiveRecord,
+	partaillyDownloadedArchives []archives.ArchiveRecord,
+	dynamodbClient *dynamodb.DynamoDB,
+	logger *zap.Logger,
+) (downloadId string, err error) {
+
+	logger.Info("persisting download record")
+
+	archives := append(missingArchives, partaillyDownloadedArchives...)
+	if downloader.fasterDownloadParallelUnits == 0 {
+		downloadsTable := downloads.DownloadsTable{
+			Name:           downloader.downloadsTableName,
+			DynamodbClient: dynamodbClient,
+		}
+		downloadRecordId := downloads.NewDownloadId(userResource)
+		total := len(archives)
+		downloadRecord := downloads.NewDownloadRecord(downloadRecordId, total, now, downloader.downloadInfoExpiresIn)
+
+		err = downloadsTable.PutDownloadRecord(downloadRecord)
+
+		if err != nil {
+			logger.Error("impossible to persist the download record!", zap.Error(err))
+			return
+		}
+
+		downloadId = downloadRecordId.String()
+	} else {
+
+		parallelDownloadsTable := parallel_downloads.DownloadsTable{
+			Name:           downloader.parallelDownloadsTableName,
+			DynamodbClient: dynamodbClient,
+		}
+
+		archiveMonths := make([]string, len(archives))
+		for i, archive := range archives {
+			archiveMonths[i] = archive.ArchiveMonth
+		}
+		downloadId, err = parallelDownloadsTable.InitiateDownloadRecord(userResource, now, archiveMonths)
+		if err != nil {
+			logger.Error("impossible to initiate the download record!", zap.Error(err))
+			return
+		}
 	}
 
 	return
@@ -379,7 +485,7 @@ func (downloader ArchiveDownloader) publishDownloadGameCommands(
 	logger *zap.Logger,
 	svc *sqs.SQS,
 	profile ChessDotComProfile,
-	downloadRecords downloads.DownloadRecord,
+	downloadId string,
 	missingArchives []archives.ArchiveRecord,
 	shouldBeDownloadedArchives []archives.ArchiveRecord,
 ) (err error) {
@@ -387,13 +493,13 @@ func (downloader ArchiveDownloader) publishDownloadGameCommands(
 	logger = logger.With(zap.Int("eligibleForDownloadArchivesCount", len(allArchives)))
 	logger.Info("publishing download game commands ...")
 
-	for _, archive := range allArchives {
+	for i, archive := range allArchives {
 		logger := logger.With(zap.String("archiveResource", archive.Resource))
 		command := queue.DownloadGamesCommand{
 			UserResource:    profile.UserResource,
 			ArchiveMonth:    archive.ArchiveMonth,
 			ArchiveResource: archive.Resource,
-			DownloadId:      downloadRecords.DownloadId.String(),
+			DownloadId:      downloadId,
 		}
 		var jsonBody []byte
 		jsonBody, err = json.Marshal(command)
@@ -401,12 +507,16 @@ func (downloader ArchiveDownloader) publishDownloadGameCommands(
 			logger.Error("impossible to marshal the download game command!", zap.Error(err))
 			return err
 		}
-
+		shardId := 0
+		if downloader.fasterDownloadParallelUnits > 0 {
+			shardId = i % downloader.fasterDownloadParallelUnits
+		}
+		messageGroupId := fmt.Sprintf("%s#%d", archive.UserResource, shardId)
 		_, err = svc.SendMessage(&sqs.SendMessageInput{
 			QueueUrl:               aws.String(downloader.downloadGamesQueueUrl),
 			MessageBody:            aws.String(string(jsonBody)),
 			MessageDeduplicationId: aws.String(archive.Resource),
-			MessageGroupId:         aws.String(archive.UserResource),
+			MessageGroupId:         aws.String(messageGroupId),
 		})
 		if err != nil {
 			logger.Error("impossible to publish the download game command!", zap.Error(err))

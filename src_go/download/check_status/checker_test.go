@@ -6,9 +6,6 @@ import (
 	"time"
 
 	"github.com/aws/aws-lambda-go/events"
-	"github.com/aws/aws-sdk-go/aws"
-	"github.com/aws/aws-sdk-go/aws/session"
-	"github.com/aws/aws-sdk-go/service/dynamodb"
 	"github.com/aws/aws-sdk-go/service/dynamodb/dynamodbattribute"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/api"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db"
@@ -16,24 +13,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 )
-
-var awsConfig = aws.Config{
-	Region:     aws.String("us-east-1"),
-	Endpoint:   aws.String("http://localhost:4566"), // this is the LocalStack endpoint for all services
-	DisableSSL: aws.Bool(true),
-}
-
-var statusChecker = DownloadStatusChecker{
-	awsConfig:          &awsConfig,
-	downloadsTableName: "chessfinder_dynamodb-downloads",
-}
-
-var awsSession = session.Must(session.NewSession(&awsConfig))
-var dynamodbClient = dynamodb.New(awsSession)
-var downloadsTable = downloads.DownloadsTable{
-	Name:           statusChecker.downloadsTableName,
-	DynamodbClient: dynamodbClient,
-}
 
 func Test_download_task_status_is_delivered_if_there_is_a_task_for_given_id(t *testing.T) {
 	var err error

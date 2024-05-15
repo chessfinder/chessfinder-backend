@@ -5,6 +5,16 @@ Parameters:
     Type: String
     Description: The name of the stack
 
+  FasterDownload:
+    Type: String
+    Description: "Faster download feature flag"
+
+  ParallelDownloadsTableName:
+    Type: String
+
+  ParallelDownloadsByUserResourceIndexName:
+    Type: String
+
   NotificationTopicArn:
     Type: String
 
@@ -107,6 +117,7 @@ Resources:
       Environment:
         Variables:
           DOWNLOADS_TABLE_NAME: !Ref DownloadsTableName
+          PARALLEL_DOWNLOADS_TABLE_NAME: !Ref ParallelDownloadsTableName
       Role: !Ref ChessfinderLambdaRoleArn
       LoggingConfig:
         LogFormat: JSON
@@ -141,7 +152,10 @@ Resources:
       Environment:
         Variables:
           THE_STACK_NAME: !Ref TheStackName
+          FASTER_DOWNLOAD: !Sub '{{resolve:ssm:${FasterDownload}}}'
           DOWNLOAD_GAMES_QUEUE_URL: !Ref DownloadGamesQueueUrl
+          PARALLEL_DOWNLOADS_TABLE_NAME: !Ref ParallelDownloadsTableName
+          PARALLEL_DOWNLOADS_BY_USER_RESOURCE_INDEX_NAME: !Ref ParallelDownloadsByUserResourceIndexName
           CHESS_DOT_COM_URL: !Ref ChessDotComUrl
           DOWNLOADS_TABLE_NAME: !Ref DownloadsTableName
           ARCHIVES_TABLE_NAME: !Ref ArchivesTableName

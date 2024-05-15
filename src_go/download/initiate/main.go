@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"os"
+	"strconv"
 	"time"
 
 	"github.com/aws/aws-lambda-go/lambda"
@@ -15,6 +16,27 @@ func main() {
 	downloadsTableName, downloadsTableNameExists := os.LookupEnv("DOWNLOADS_TABLE_NAME")
 	if !downloadsTableNameExists {
 		panic(errors.New("DOWNLOADS_TABLE_NAME is missing"))
+	}
+
+	fasterDownloadParallelUnitsCandidate, fasterDownloadParallelUnitsExists := os.LookupEnv("FASTER_DOWNLOAD_PARALLEL_UNITS")
+	if !fasterDownloadParallelUnitsExists {
+		panic(errors.New("FASTER_DOWNLOAD_PARALLEL_UNITS is missing"))
+	}
+
+	fasterDownloadParallelUnits := 0
+	maybeFasterDownloadParallelUnits, err := strconv.Atoi(fasterDownloadParallelUnitsCandidate)
+	if err == nil && maybeFasterDownloadParallelUnits > 0 {
+		fasterDownloadParallelUnits = maybeFasterDownloadParallelUnits
+	}
+
+	parallelDownloadsTableName, parallelDownloadsTableNameExists := os.LookupEnv("PARALLEL_DOWNLOADS_TABLE_NAME")
+	if !parallelDownloadsTableNameExists {
+		panic(errors.New("PARALLEL_DOWNLOADS_TABLE_NAME is missing"))
+	}
+
+	parallelDownloadsByUserResourceIndexName, parallelDownloadsByUserResourceIndexNameExists := os.LookupEnv("PARALLEL_DOWNLOADS_BY_USER_RESOURCE_INDEX_NAME")
+	if !parallelDownloadsByUserResourceIndexNameExists {
+		panic(errors.New("PARALLEL_DOWNLOADS_BY_USER_RESOURCE_INDEX_NAME is missing"))
 	}
 
 	archivesTableName, archivesTableNameExists := os.LookupEnv("ARCHIVES_TABLE_NAME")
@@ -58,13 +80,16 @@ func main() {
 	}
 
 	checker := ArchiveDownloader{
-		downloadsTableName:    downloadsTableName,
-		archivesTableName:     archivesTableName,
-		downloadGamesQueueUrl: downloadGamesQueueUrl,
-		chessDotComUrl:        chessDotComUrl,
-		metricsNamespace:      theStackName,
-		downloadInfoExpiresIn: downloadInfoExpiresIn,
-		notificationTopicArn:  notificationTopicArn,
+		fasterDownloadParallelUnits:              fasterDownloadParallelUnits,
+		downloadsTableName:                       downloadsTableName,
+		parallelDownloadsTableName:               parallelDownloadsTableName,
+		parallelDownloadsByUserResourceIndexName: parallelDownloadsByUserResourceIndexName,
+		archivesTableName:                        archivesTableName,
+		downloadGamesQueueUrl:                    downloadGamesQueueUrl,
+		chessDotComUrl:                           chessDotComUrl,
+		metricsNamespace:                         theStackName,
+		downloadInfoExpiresIn:                    downloadInfoExpiresIn,
+		notificationTopicArn:                     notificationTopicArn,
 		awsConfig: &aws.Config{
 			Region: &awsRegion,
 		},

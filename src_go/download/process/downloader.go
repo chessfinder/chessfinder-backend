@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-lambda-go/events"
@@ -16,22 +17,25 @@ import (
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/archives"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/downloads"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/games"
+	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/parallel_downloads"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/logging"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/metrics"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/notification"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/queue"
+	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/zulu"
 	"go.uber.org/zap"
 )
 
 type GameDownloader struct {
-	downloadsTableName    string
-	archivesTableName     string
-	gamesTableName        string
-	metricsNamespace      string
-	notificationTopicArn  string
-	pgnFilter             PgnFilter
-	downloadInfoExpiresIn time.Duration
-	awsConfig             *aws.Config
+	downloadsTableName         string
+	parallelDownloadsTableName string
+	archivesTableName          string
+	gamesTableName             string
+	metricsNamespace           string
+	notificationTopicArn       string
+	pgnFilter                  PgnFilter
+	downloadInfoExpiresIn      time.Duration
+	awsConfig                  *aws.Config
 }
 
 func (downloader *GameDownloader) Download(commands events.SQSEvent) (events.SQSEventResponse, error) {
@@ -75,46 +79,75 @@ func (downloader *GameDownloader) ProcessSingle(
 	logger = logger.With(zap.String("downloadId", command.DownloadId))
 	logger.Info("Processing command")
 
+	logger = logger.With(zap.String("downloadId", command.DownloadId))
+
+	fasterDownloadIdDetected := false
+	if downloadIdPrefix := strings.Split(command.DownloadId, "#")[0]; downloadIdPrefix == parallel_downloads.FasterDownloadIdPrefix {
+		fasterDownloadIdDetected = true
+	}
+
+	logger = logger.With(zap.Bool("fasterDownload", fasterDownloadIdDetected))
+
 	downloadsTable := downloads.DownloadsTable{
 		Name:           downloader.downloadsTableName,
+		DynamodbClient: dynamodbClient,
+	}
+
+	parallelDownloadsTable := parallel_downloads.DownloadsTable{
+		Name:           downloader.parallelDownloadsTableName,
 		DynamodbClient: dynamodbClient,
 	}
 
 	now := time.Now()
 	nowInZulu := db.Zuludatetime(now)
 
-	incrementDownloadStatus := func(incrementSuccess bool) (err error) {
-
-		logger.Info("incrementing the download status")
-		downloadRecord, err := downloadsTable.GetDownloadRecord(command.DownloadId)
-
-		if err != nil {
-			logger.Error("impossible to get the download record", zap.Error(err))
-			return
-		}
-
-		if downloadRecord == nil {
-			logger.Error("download record not found")
-			return
-		}
-
-		if downloadRecord.Total <= downloadRecord.Done {
-			logger.Error("inconsitent download record", zap.Int("total", downloadRecord.Total), zap.Int("done", downloadRecord.Done))
-			return
-		}
-
-		if incrementSuccess {
-			err = downloadsTable.IncrementSuccess(*downloadRecord, nowInZulu, downloader.downloadInfoExpiresIn)
+	updateDownloadStatus := func(markAsSuccess bool) (err error) {
+		if fasterDownloadIdDetected {
+			logger.Info("updating the download status")
+			nowInZulu := zulu.DateTimeFromTime(now)
+			if markAsSuccess {
+				err = parallelDownloadsTable.MarkAsSuccess(command.DownloadId, command.ArchiveMonth, nowInZulu)
+			} else {
+				err = parallelDownloadsTable.MarkAsFailure(command.DownloadId, command.ArchiveMonth, nowInZulu)
+			}
+			if err != nil {
+				logger.Error("impossible to update the download status", zap.Error(err))
+				return
+			}
 		} else {
-			err = downloadsTable.IncrementFailure(*downloadRecord, nowInZulu, downloader.downloadInfoExpiresIn)
-		}
+			var downloadRecord *downloads.DownloadRecord
+			logger.Info("incrementing the download status")
+			downloadRecord, err = downloadsTable.GetDownloadRecord(command.DownloadId)
 
-		if err != nil {
-			logger.Error("impossible to update download record", zap.Error(err))
-			return
+			if err != nil {
+				logger.Error("impossible to get the download record", zap.Error(err))
+				return
+			}
+
+			if downloadRecord == nil {
+				logger.Error("download record not found")
+				return
+			}
+
+			if downloadRecord.Total <= downloadRecord.Done {
+				logger.Error("inconsitent download record", zap.Int("total", downloadRecord.Total), zap.Int("done", downloadRecord.Done))
+				return
+			}
+
+			if markAsSuccess {
+				err = downloadsTable.IncrementSuccess(*downloadRecord, nowInZulu, downloader.downloadInfoExpiresIn)
+			} else {
+				err = downloadsTable.IncrementFailure(*downloadRecord, nowInZulu, downloader.downloadInfoExpiresIn)
+			}
+
+			if err != nil {
+				logger.Error("impossible to update download record", zap.Error(err))
+				return
+			}
 		}
 
 		return
+
 	}
 
 	archivesTable := archives.ArchivesTable{
@@ -137,7 +170,7 @@ func (downloader *GameDownloader) ProcessSingle(
 
 		if archiveRecord == nil {
 			logger.Error("archive record not found")
-			errOfIncrement := incrementDownloadStatus(true)
+			errOfIncrement := updateDownloadStatus(true)
 			if errOfIncrement != nil {
 				logger.Error("impossible to increment the download status", zap.Error(err))
 			}
@@ -147,7 +180,7 @@ func (downloader *GameDownloader) ProcessSingle(
 		archiveHasGamesTill := time.Date(archiveRecord.Year, time.Month(archiveRecord.Month), 1, 0, 0, 0, 0, time.UTC).AddDate(0, 1, 0)
 		if archiveRecord.DownloadedAt != nil && !archiveRecord.DownloadedAt.ToTime().Before(archiveHasGamesTill) {
 			logger.Info("archive already downloaded")
-			errOfIncrement := incrementDownloadStatus(true)
+			errOfIncrement := updateDownloadStatus(true)
 			if errOfIncrement != nil {
 				logger.Error("impossible to increment the download status", zap.Error(err))
 			}
@@ -211,7 +244,7 @@ func (downloader *GameDownloader) ProcessSingle(
 
 		if len(chessDotComGames.Games) == 0 {
 			logger.Info("no games found")
-			errOfIncrement := incrementDownloadStatus(true)
+			errOfIncrement := updateDownloadStatus(true)
 			if errOfIncrement != nil {
 				logger.Error("impossible to increment the download status", zap.Error(err))
 			}
@@ -279,7 +312,7 @@ func (downloader *GameDownloader) ProcessSingle(
 			return
 		}
 
-		errOfIncrement := incrementDownloadStatus(true)
+		errOfIncrement := updateDownloadStatus(true)
 		if errOfIncrement != nil {
 			logger.Error("impossible to increment the download status", zap.Error(err))
 		}
@@ -290,7 +323,7 @@ func (downloader *GameDownloader) ProcessSingle(
 	err = unsafeProcessSingle()
 	if err != nil {
 		logger.Error("impossible to process the command", zap.Error(err))
-		errOfIncrement := incrementDownloadStatus(false)
+		errOfIncrement := updateDownloadStatus(false)
 		if errOfIncrement != nil {
 			logger.Error("impossible to increment the download status", zap.Error(err))
 		}

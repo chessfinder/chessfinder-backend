@@ -21,6 +21,11 @@ func main() {
 		panic(errors.New("DOWNLOADS_TABLE_NAME is missing"))
 	}
 
+	parallelDownloadsTableName, parallelDownloadsTableNameExists := os.LookupEnv("PARALLEL_DOWNLOADS_TABLE_NAME")
+	if !parallelDownloadsTableNameExists {
+		panic(errors.New("PARALLEL_DOWNLOADS_TABLE_NAME is missing"))
+	}
+
 	archivesTableName, archivesTableNameExists := os.LookupEnv("ARCHIVES_TABLE_NAME")
 	if !archivesTableNameExists {
 		panic(errors.New("ARCHIVES_TABLE_NAME is missing"))
@@ -52,13 +57,14 @@ func main() {
 	}
 
 	downloader := GameDownloader{
-		downloadsTableName:    downloadsTableName,
-		archivesTableName:     archivesTableName,
-		gamesTableName:        gamesTableName,
-		notificationTopicArn:  notificationTopicArn,
-		metricsNamespace:      theStackName,
-		pgnFilter:             PgnSqueezer{},
-		downloadInfoExpiresIn: downloadInfoExpiresIn,
+		downloadsTableName:         downloadsTableName,
+		parallelDownloadsTableName: parallelDownloadsTableName,
+		archivesTableName:          archivesTableName,
+		gamesTableName:             gamesTableName,
+		notificationTopicArn:       notificationTopicArn,
+		metricsNamespace:           theStackName,
+		pgnFilter:                  PgnSqueezer{},
+		downloadInfoExpiresIn:      downloadInfoExpiresIn,
 		awsConfig: &aws.Config{
 			Region: &awsRegion,
 		},

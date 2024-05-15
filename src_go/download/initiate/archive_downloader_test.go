@@ -10,10 +10,8 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/aws/aws-sdk-go/aws"
-	"github.com/aws/aws-sdk-go/aws/session"
 	"github.com/aws/aws-sdk-go/service/dynamodb"
 	"github.com/aws/aws-sdk-go/service/dynamodb/dynamodbattribute"
-	"github.com/aws/aws-sdk-go/service/sqs"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/api"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/archives"
@@ -24,45 +22,8 @@ import (
 	"github.com/wiremock/go-wiremock"
 )
 
-var awsConfig = aws.Config{
-	Region:     aws.String("us-east-1"),
-	Endpoint:   aws.String("http://localhost:4566"), // this is the LocalStack endpoint for all services
-	DisableSSL: aws.Bool(true),
-}
-
-var notificationQueueUrl = "http://localhost:4566/000000000000/chessfinder_notification-Notifications.fifo"
-
-const chessDotComUrl = "http://0.0.0.0:18443"
-
-var downloader = ArchiveDownloader{
-	downloadGamesQueueUrl: "http://localhost:4566/000000000000/chessfinder_sqs-DownloadGames.fifo",
-	chessDotComUrl:        chessDotComUrl,
-	archivesTableName:     "chessfinder_dynamodb-archivesV2",
-	downloadsTableName:    "chessfinder_dynamodb-downloads",
-	notificationTopicArn:  "arn:aws:sns:us-east-1:000000000000:chessfinder_notification-Notifications.fifo",
-	metricsNamespace:      "chessfinder",
-	downloadInfoExpiresIn: 24 * time.Hour,
-	awsConfig:             &awsConfig,
-}
-
-var awsSession = session.Must(session.NewSession(&awsConfig))
-
-var dynamodbClient = dynamodb.New(awsSession)
-var sqsClient = sqs.New(awsSession)
-
-var wiremockClient = wiremock.NewClient("http://0.0.0.0:18443")
-
-var downloadsTable = downloads.DownloadsTable{
-	Name:           downloader.downloadsTableName,
-	DynamodbClient: dynamodbClient,
-}
-
-var archivesTable = archives.ArchivesTable{
-	Name:           downloader.archivesTableName,
-	DynamodbClient: dynamodbClient,
-}
-
 func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_archives_for_a_new_user(t *testing.T) {
+	downloader.fasterDownloadParallelUnits = 0
 	var err error
 	startOfTest := time.Now()
 
@@ -284,6 +245,7 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_all_archives_fo
 }
 
 func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_partially_downloaded_archives_as_continuation_for_the_previous_downloading_process(t *testing.T) {
+	downloader.fasterDownloadParallelUnits = 0
 	var err error
 
 	err = deleteAllDownloads()
@@ -488,6 +450,7 @@ func Test_ArchiveDownloader_should_emit_DownloadGameCommands_for_partially_downl
 }
 
 func Test_ArchiveDownloader_should_return_id_of_the_previous_download_process_and_never_start_downloading(t *testing.T) {
+	downloader.fasterDownloadParallelUnits = 0
 	var err error
 	startOfTest := time.Now()
 
@@ -627,6 +590,7 @@ func Test_ArchiveDownloader_should_return_id_of_the_previous_download_process_an
 }
 
 func Test_ArchiveDownloader_should_return_error_if_the_username_if_empty(t *testing.T) {
+	downloader.fasterDownloadParallelUnits = 0
 	var err error
 
 	err = deleteAllDownloads()
@@ -671,6 +635,7 @@ func Test_ArchiveDownloader_should_return_error_if_the_username_if_empty(t *test
 }
 
 func Test_ArchiveDownloader_should_return_error_if_user_is_not_found_in_chess_com(t *testing.T) {
+	downloader.fasterDownloadParallelUnits = 0
 	var err error
 
 	err = deleteAllDownloads()
@@ -759,6 +724,7 @@ func Test_ArchiveDownloader_should_return_error_if_user_is_not_found_in_chess_co
 
 }
 
+// do we need this ????
 func deleteAllDownloads() (err error) {
 	output, err := dynamodbClient.Scan(&dynamodb.ScanInput{
 		TableName: aws.String(downloader.downloadsTableName),

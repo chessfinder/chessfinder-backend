@@ -65,30 +65,37 @@ jobs:
         run: |
           cd src_go/details/notification
           go get .
+          go mod tidy
           cd ../../../
 
           cd src_go/download/check_status
           go get .
+          go mod tidy
           cd ../../../
 
           cd src_go/download/initiate
           go get .
+          go mod tidy
           cd ../../../
 
           cd src_go/download/process
           go get .
+          go mod tidy
           cd ../../../
 
           cd src_go/search/check_status
           go get .
+          go mod tidy
           cd ../../../   
 
           cd src_go/search/initiate
           go get .
+          go mod tidy
           cd ../../../     
 
           cd src_go/search/process
           go get .
+          go mod tidy
           cd ../../../
                 
       - name: Install AWS CLI

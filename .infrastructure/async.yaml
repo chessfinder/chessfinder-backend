@@ -20,6 +20,12 @@ Parameters:
   DownloadsTableName:
     Type: String
     Description: DynamoDB table for downloads
+
+  ParallelDownloadsTableName:
+    Type: String
+
+  ParallelDownloadsByUserResourceIndexName:
+    Type: String
   
   ArchivesTableName:
     Type: String
@@ -73,6 +79,8 @@ Resources:
         Variables:
           THE_STACK_NAME: !Ref TheStackName
           DOWNLOADS_TABLE_NAME: !Ref DownloadsTableName
+          PARALLEL_DOWNLOADS_TABLE_NAME: !Ref ParallelDownloadsTableName
+          PARALLEL_DOWNLOADS_BY_USER_RESOURCE_INDEX_NAME: !Ref ParallelDownloadsByUserResourceIndexName
           ARCHIVES_TABLE_NAME: !Ref ArchivesTableName
           GAMES_TABLE_NAME: !Ref GamesTableName
           DOWNLOAD_INFO_EXPIRES_IN_SECONDS: !Ref DownloadInfoExpiresInSeconds

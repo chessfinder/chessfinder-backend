@@ -15,13 +15,19 @@ func main() {
 		panic(errors.New("DOWNLOADS_TABLE_NAME is missing"))
 	}
 
+	parallelDownloadsTableName, parallelDownloadsTableNameExists := os.LookupEnv("PARALLEL_DOWNLOADS_TABLE_NAME")
+	if !parallelDownloadsTableNameExists {
+		panic(errors.New("PARALLEL_DOWNLOADS_TABLE_NAME is missing"))
+	}
+
 	awsRegion, awsRegionExists := os.LookupEnv("AWS_REGION")
 	if !awsRegionExists {
 		panic(errors.New("AWS_REGION is missing"))
 	}
 
 	checker := DownloadStatusChecker{
-		downloadsTableName: downloadsTableName,
+		downloadsTableName:         downloadsTableName,
+		parallelDownloadsTableName: parallelDownloadsTableName,
 		awsConfig: &aws.Config{
 			Region: &awsRegion,
 		},

@@ -1,0 +1,21 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+
+Parameters:
+  TheStackName:
+    Type: String
+    Description: The name of the stack
+
+Resources:
+  FasterDownload:
+    Type: AWS::SSM::Parameter
+    Properties:
+      DataType: text
+      Name: !Sub "/${TheStackName}/feature-flags/faster-download-parallel-units"
+      Tier: Standard
+      Type: String
+      Value: "false"
+  
+Outputs:
+  FasterDownload:
+    Value: !Ref FasterDownload
