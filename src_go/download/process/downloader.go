@@ -77,6 +77,7 @@ func (downloader *GameDownloader) ProcessSingle(
 	logger = logger.With(zap.String("userResource", command.UserResource))
 	logger = logger.With(zap.String("archiveMonth", command.ArchiveMonth))
 	logger = logger.With(zap.String("downloadId", command.DownloadId))
+	logger.Info("message group id", zap.String("messageGroupId", message.Attributes["MessageGroupId"]))
 	logger.Info("Processing command")
 
 	logger = logger.With(zap.String("downloadId", command.DownloadId))
