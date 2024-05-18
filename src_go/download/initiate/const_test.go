@@ -53,12 +53,6 @@ var parallelDownloadsTable = parallel_downloads.DownloadsTable{
 	DynamodbClient: dynamodbClient,
 }
 
-var parallelDownloadsByUserResourceIndex = parallel_downloads.DownloadsByUserResourceIndex{
-	TableName:      downloader.parallelDownloadsTableName,
-	IndexName:      downloader.parallelDownloadsByUserResourceIndexName,
-	DynamodbClient: dynamodbClient,
-}
-
 var archivesTable = archives.ArchivesTable{
 	Name:           downloader.archivesTableName,
 	DynamodbClient: dynamodbClient,

@@ -82,6 +82,10 @@ func (registrar *SearchRegistrar) RegisterSearchRequest(event *events.APIGateway
 		return
 	}
 
+	logger = logger.With(zap.String("originalUsername", searchRequest.Username))
+
+	searchRequest.Username = strings.TrimSpace(searchRequest.Username)
+
 	searchRequest.Username = strings.ToLower(searchRequest.Username)
 
 	logger = logger.With(zap.String("username", searchRequest.Username))
