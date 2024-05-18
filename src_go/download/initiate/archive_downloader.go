@@ -496,6 +496,8 @@ func (downloader ArchiveDownloader) publishDownloadGameCommands(
 	logger = logger.With(zap.Int("eligibleForDownloadArchivesCount", totalArchivesToDownload))
 	amountOfParallelDownloadingProcessors := totalArchivesToDownload/ArchivesPerDownloadingProcessor + 1
 	amountOfParallelDownloadingProcessors = min(amountOfParallelDownloadingProcessors, downloader.fasterDownloadParallelUnits)
+
+	logger = logger.With(zap.Int("amountOfParallelDownloadingProcessors", amountOfParallelDownloadingProcessors))
 	logger.Info("publishing download game commands ...")
 
 	for i, archive := range allArchives {
