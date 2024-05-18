@@ -88,6 +88,9 @@ func (downloader *ArchiveDownloader) DownloadArchiveAndDistributeDownloadGameCom
 		return
 	}
 
+	logger = logger.With(zap.String("originalUsername", downloadRequest.Username))
+
+	downloadRequest.Username = strings.TrimSpace(downloadRequest.Username)
 	downloadRequest.Username = strings.ToLower(downloadRequest.Username)
 
 	logger = logger.With(zap.String("username", downloadRequest.Username))
@@ -104,7 +107,7 @@ func (downloader *ArchiveDownloader) DownloadArchiveAndDistributeDownloadGameCom
 	}
 	if profileCandidate == nil {
 		logger.Error("impossible to get the user from chess.com!")
-		err = api.ServiceOverloaded
+		err = api.InternalError
 		return
 	}
 
@@ -332,7 +335,7 @@ func (downloader ArchiveDownloader) checkUser(
 
 	responseBodyString := string(responseBodyBytes)
 
-	if response.StatusCode == 404 {
+	if response.StatusCode == 404 || response.StatusCode == 410 {
 		logger.Error("profile not found on chess.com!", zap.String("responseBody", responseBodyString))
 		err = ProfileNotFound(downloadRequest)
 		return
@@ -340,7 +343,7 @@ func (downloader ArchiveDownloader) checkUser(
 
 	if response.StatusCode != 200 {
 		logger.Error("unexpected status code from chess.com!", zap.Int("statusCode", response.StatusCode), zap.String("responseBody", responseBodyString))
-		err = api.ServiceOverloaded
+		err = api.InternalError
 		return
 	}
 
@@ -396,7 +399,7 @@ func getArchivesFromChessDotCom(
 
 	if response.StatusCode != 200 {
 		logger.Error("unexpected status code from chess.com", zap.Int("statusCode", response.StatusCode), zap.String("responseBody", responseBodyString))
-		err = api.ServiceOverloaded
+		err = api.InternalError
 		return
 	}
 

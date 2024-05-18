@@ -15,8 +15,8 @@ type BusinessError struct {
 	Message string `json:"message"`
 }
 
-var ServiceOverloaded = BusinessError{
-	Message: "Service is overloaded. Please try again later.",
+var InternalError = BusinessError{
+	Message: "Internal error. Please repost it and try again later.",
 	Code:    "SERVICE_OVERLOADED",
 }
 

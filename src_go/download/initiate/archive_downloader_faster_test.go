@@ -957,6 +957,96 @@ func Test_in_the_faster_download_mode_ArchiveDownloader_should_return_error_if_u
 
 }
 
+func Test_in_the_faster_download_mode_ArchiveDownloader_should_return_error_if_user_is_permanently_deleted_chess_com(t *testing.T) {
+	downloader.fasterDownloadParallelUnits = 10
+	var err error
+
+	err = deleteAllDownloads()
+	assert.NoError(t, err)
+
+	defer wiremockClient.Reset()
+
+	username := uuid.New().String()
+
+	usersProfileReponseBody := `{
+		"message": "Profile not found or something like that!"
+	}`
+
+	getUsersProfileStub := wiremock.Get(wiremock.URLPathEqualTo(fmt.Sprintf("/pub/player/%v", username))).
+		WillReturnResponse(
+			wiremock.NewResponse().
+				WithBody(usersProfileReponseBody).
+				WithHeader("Content-Type", "application/json").
+				WithStatus(http.StatusGone),
+		)
+	err = wiremockClient.StubFor(getUsersProfileStub)
+	assert.NoError(t, err)
+
+	archivesResponseBody := fmt.Sprintf(
+		`{
+			"archives": [
+				"https://api.chess.com/pub/player/%v/games/2021/10",
+				"https://api.chess.com/pub/player/%v/games/2021/11",
+				"https://api.chess.com/pub/player/%v/games/2021/12"
+			]
+		}`, username, username, username,
+	)
+
+	getArchivesStub := wiremock.Get(wiremock.URLPathEqualTo(fmt.Sprintf("/pub/player/%v/games/archives", username))).
+		WillReturnResponse(
+			wiremock.NewResponse().
+				WithBody(archivesResponseBody).
+				WithHeader("Content-Type", "application/json").
+				WithStatus(http.StatusOK),
+		)
+	err = wiremockClient.StubFor(getArchivesStub)
+	assert.NoError(t, err)
+
+	requestId := uuid.New().String()
+	event := events.APIGatewayV2HTTPRequest{
+		Body: fmt.Sprintf(`{"username":"%v", "platform": "CHESS_DOT_COM"}`, username),
+		RequestContext: events.APIGatewayV2HTTPRequestContext{
+			HTTP: events.APIGatewayV2HTTPRequestContextHTTPDescription{
+				Method: "POST",
+				Path:   "/api/faster/game",
+			},
+			RequestID: requestId,
+		},
+	}
+
+	actualResponse, err := api.WithRecover(downloader.DownloadArchiveAndDistributeDownloadGameCommands)(&event)
+	assert.NoError(t, err)
+
+	expectedDownloadResponse := fmt.Sprintf(
+		`{"code": "PROFILE_NOT_FOUND", "message": "Profile %v is not found!"}`,
+		username,
+	)
+
+	assert.Equal(t, http.StatusUnprocessableEntity, actualResponse.StatusCode, "Response status code is not 404!")
+	assert.JSONEq(t, expectedDownloadResponse, actualResponse.Body, "Response body is not as expected!")
+
+	verifyGetUsersProfileStub, err := wiremockClient.Verify(getUsersProfileStub.Request(), 1)
+	assert.NoError(t, err)
+	assert.Equal(t, true, verifyGetUsersProfileStub, fmt.Sprintf("Stub of getting user profile %v was not called!", username))
+
+	verifyGetArchivesStub, err := wiremockClient.Verify(getArchivesStub.Request(), 0)
+	assert.NoError(t, err)
+	assert.Equal(t, true, verifyGetArchivesStub, "Stub of getting archives was not called!")
+
+	lastNCommandsFromNotificationQueue, err := queue.GetLastNCommands(sqsClient, notificationQueueUrl, 1)
+	assert.NoError(t, err)
+
+	expectedNotification := fmt.Sprintf(
+		`{"requestId":"%s","message":"download games for %s"}`,
+		requestId,
+		username,
+	)
+	actualNotification := lastNCommandsFromNotificationQueue[0].Body
+
+	assert.Equal(t, expectedNotification, *actualNotification)
+
+}
+
 func fetchDownloadSummaryRecord(downloadId string) (downloadRecord *parallel_downloads.DownloadSummaryRecord, err error) {
 	items, err := dynamodbClient.GetItem(&dynamodb.GetItemInput{
 		TableName: aws.String(parallelDownloadsTable.Name),
