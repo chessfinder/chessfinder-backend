@@ -5,9 +5,9 @@ Parameters:
     Type: String
     Description: The name of the stack
 
-  FasterDownload:
-    Type: String
-    Description: "Faster download feature flag"
+  MaxParallelDownloaders:
+    Type: Number
+    Description: "Max parallel downloaders"
 
   ParallelDownloadsTableName:
     Type: String
@@ -152,7 +152,7 @@ Resources:
       Environment:
         Variables:
           THE_STACK_NAME: !Ref TheStackName
-          FASTER_DOWNLOAD_PARALLEL_UNITS: !Sub '{{resolve:ssm:${FasterDownload}}}'
+          FASTER_DOWNLOAD_PARALLEL_UNITS: !Ref MaxParallelDownloaders
           DOWNLOAD_GAMES_QUEUE_URL: !Ref DownloadGamesQueueUrl
           PARALLEL_DOWNLOADS_TABLE_NAME: !Ref ParallelDownloadsTableName
           PARALLEL_DOWNLOADS_BY_USER_RESOURCE_INDEX_NAME: !Ref ParallelDownloadsByUserResourceIndexName

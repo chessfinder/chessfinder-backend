@@ -22,6 +22,11 @@ Conditions:
       - Ref: EnvType
       - PROD
 
+Mappings: 
+  ApplicationConfiguration: 
+      Parallelism:
+        MaxParallelDownloaders: 20
+
 Resources:
   ChessfinderCertificate: # don not put in a separate file, it won't work
     Type: "AWS::CertificateManager::Certificate"
@@ -94,6 +99,7 @@ Resources:
       Location: .infrastructure/async.yaml
       Parameters:
         TheStackName: !Ref AWS::StackName
+        MaxParallelDownloaders: !FindInMap [ApplicationConfiguration, Parallelism, MaxParallelDownloaders]
         NotificationTopicArn: !GetAtt Notifications.Outputs.NotificationTopicArn
         ChessfinderLambdaRoleArn: !GetAtt Roles.Outputs.RoleForChessfinderLambdaArn
         ChessfinderSearchCoreFunctionName: !GetAtt Core.Outputs.ChessfinderSearchCoreFunctionName
@@ -118,7 +124,7 @@ Resources:
       Location: .infrastructure/api.yaml
       Parameters:
         TheStackName: !Ref AWS::StackName
-        FasterDownload: !GetAtt FeatureFlags.Outputs.FasterDownload
+        MaxParallelDownloaders: !FindInMap [ApplicationConfiguration, Parallelism, MaxParallelDownloaders]
         NotificationTopicArn: !GetAtt Notifications.Outputs.NotificationTopicArn
         ChessfinderCertificateArn: !Ref ChessfinderCertificate
         ChessfinderApiDomainName: !If [IsProd, "api.chessfinder.org", "api-qa.chessfinder.org"]

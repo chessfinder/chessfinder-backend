@@ -4,6 +4,10 @@ Parameters:
   TheStackName:
     Type: String
     Description: The name of the stack
+
+  MaxParallelDownloaders:
+    Type: Number
+    Description: Max parallel downloaders
   
   NotificationTopicArn:
     Type: String
@@ -89,7 +93,7 @@ Resources:
       LoggingConfig:
         LogFormat: JSON
         LogGroup: !Ref DownloadGamesLogs
-      ReservedConcurrentExecutions: 50
+      ReservedConcurrentExecutions: !Ref MaxParallelDownloaders
     Type: AWS::Serverless::Function
 
   SearchBoardLogs:

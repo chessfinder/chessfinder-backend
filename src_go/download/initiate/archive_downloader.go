@@ -26,6 +26,8 @@ import (
 	"go.uber.org/zap"
 )
 
+const ArchivesPerDownloadingProcessor = 6
+
 type ArchiveDownloader struct {
 	fasterDownloadParallelUnits              int
 	chessDotComUrl                           string
@@ -490,7 +492,10 @@ func (downloader ArchiveDownloader) publishDownloadGameCommands(
 	shouldBeDownloadedArchives []archives.ArchiveRecord,
 ) (err error) {
 	allArchives := append(shouldBeDownloadedArchives, missingArchives...)
-	logger = logger.With(zap.Int("eligibleForDownloadArchivesCount", len(allArchives)))
+	totalArchivesToDownload := len(allArchives)
+	logger = logger.With(zap.Int("eligibleForDownloadArchivesCount", totalArchivesToDownload))
+	amountOfParallelDownloadingProcessors := totalArchivesToDownload/ArchivesPerDownloadingProcessor + 1
+	amountOfParallelDownloadingProcessors = min(amountOfParallelDownloadingProcessors, downloader.fasterDownloadParallelUnits)
 	logger.Info("publishing download game commands ...")
 
 	for i, archive := range allArchives {
@@ -508,8 +513,8 @@ func (downloader ArchiveDownloader) publishDownloadGameCommands(
 			return err
 		}
 		shardId := 0
-		if downloader.fasterDownloadParallelUnits > 0 {
-			shardId = i % downloader.fasterDownloadParallelUnits
+		if amountOfParallelDownloadingProcessors > 0 {
+			shardId = i % amountOfParallelDownloadingProcessors
 		}
 		messageGroupId := fmt.Sprintf("%s#%d", archive.UserResource, shardId)
 		_, err = svc.SendMessage(&sqs.SendMessageInput{
