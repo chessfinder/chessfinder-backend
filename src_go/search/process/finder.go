@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"sync"
 	"time"
 
 	"github.com/aws/aws-lambda-go/events"
@@ -17,8 +18,7 @@ import (
 	"go.uber.org/zap"
 )
 
-const MaxGamesPerRequest = 500
-const StopSearchIfFound = 10
+const MaxGamesToFind = 10
 
 type BoardFinder struct {
 	searchesTableName    string
@@ -27,6 +27,9 @@ type BoardFinder struct {
 	searchInfoExpiresIn  time.Duration
 	awsConfig            *aws.Config
 	searcher             BoardSearcher
+	maxGamesPerRequest   int
+	maxGamesPerSearcher  int
+	maxParallelSearchers int
 }
 
 func (finder *BoardFinder) Find(commands events.SQSEvent) (events.SQSEventResponse, error) {
@@ -68,10 +71,12 @@ func (finder *BoardFinder) ProcessSingle(
 	logger.Info("Processing command")
 
 	logger.Info("getting the search record")
-	searchRecord, err := searches.SearchesTable{
+	searchesTable := searches.SearchesTable{
 		Name:           finder.searchesTableName,
 		DynamodbClient: dynamodbClient,
-	}.GetSearchRecord(command.SearchId)
+	}
+
+	searchRecord, err := searchesTable.GetSearchRecord(command.SearchId)
 
 	if err != nil {
 		logger.Error("impossible to get the search record", zap.Error(err))
@@ -88,27 +93,26 @@ func (finder *BoardFinder) ProcessSingle(
 		return
 	}
 
-	getGamesAnalyseAndUpdateStatus := func(
+	logger = logger.With(zap.Int("total", searchRecord.Total))
+
+	fetchGames := func(
 		logger *zap.Logger,
+		round int,
 		lastKey map[string]*dynamodb.AttributeValue,
-		examinedBefore int,
-		matchedBefore []string,
 	) (
-		totalMatched []string,
 		nextKey map[string]*dynamodb.AttributeValue,
-		totalExamined int,
+		gamePgns []GamePgn,
 		err error,
 	) {
-		totalMatched = matchedBefore
-		totalExamined = examinedBefore
+		gamePgns = []GamePgn{}
 
-		now := db.Zuludatetime(time.Now())
+		logger = logger.With(zap.Int("round", round))
 		logger.Info("getting the game records")
 
 		gameRecords, nextKey, err := games.GamesTable{
 			Name:           finder.gamesTableName,
 			DynamodbClient: dynamodbClient,
-		}.QueryGames(command.UserResource, lastKey, MaxGamesPerRequest)
+		}.QueryGames(command.UserResource, lastKey, int64(finder.maxGamesPerRequest))
 
 		if err != nil {
 			logger.Error("impossible to get the game records", zap.Error(err))
@@ -120,79 +124,127 @@ func (finder *BoardFinder) ProcessSingle(
 			return
 		}
 
-		gamePgn := make([]GamePgn, len(gameRecords))
+		gamePgns = make([]GamePgn, len(gameRecords))
 		for i, gameRecord := range gameRecords {
-			gamePgn[i] = GamePgn{
+			gamePgns[i] = GamePgn{
 				Resource: gameRecord.Resource,
 				Pgn:      gameRecord.Pgn,
 			}
 		}
-
-		matchedGames, examined, errFromSearch := finder.searcher.Match(command.SearchId, command.Board, gamePgn, logger)
-		totalExamined += examined
-		if errFromSearch != nil {
-			logger.Error("impossible to match the board", zap.Error(err))
-		}
-		if len(matchedGames) > 0 {
-			totalMatched = append(totalMatched, matchedGames...)
-		}
-
-		logger = logger.With(zap.Int("examined", totalExamined))
-		logger.Info("updating the search record")
-
-		err = searches.SearchesTable{
-			Name:           finder.searchesTableName,
-			DynamodbClient: dynamodbClient,
-		}.UpdateMatchings(command.SearchId, totalExamined, totalMatched, now, finder.searchInfoExpiresIn)
-
-		if err != nil {
-			logger.Error("impossible to update the search record", zap.Error(err))
-			return
-		}
 		return
 	}
 
-	matchedGames := []string{}
-	var lastKey map[string]*dynamodb.AttributeValue
+	type MatchingResult struct {
+		examined      int
+		matchedGames  []string
+		errFromSearch error
+	}
 
+	analyseGames := func(
+		logger *zap.Logger,
+		gamePgns []GamePgn,
+		resultChan chan<- MatchingResult,
+	) {
+		matchedGames, examined, errFromSearch := finder.searcher.Match(command.SearchId, command.Board, gamePgns, *logger)
+		if errFromSearch != nil {
+			logger.Error("impossible to match the board", zap.Error(err))
+		}
+		resultChan <- MatchingResult{
+			examined:      examined,
+			matchedGames:  matchedGames,
+			errFromSearch: errFromSearch,
+		}
+	}
+
+	effectiveParallelSearchers := searchRecord.Total/finder.maxGamesPerSearcher + 1
+	effectiveParallelSearchers = min(effectiveParallelSearchers, finder.maxParallelSearchers)
+	type expand struct{}
+	matchingResultChan := make(chan MatchingResult)
+	expansionTrggeringChan := make(chan expand, effectiveParallelSearchers)
+	for i := 0; i < effectiveParallelSearchers; i++ {
+		expansionTrggeringChan <- expand{}
+	}
+
+	totalMatchedGames := []string{}
 	round := 0
-	examined := 0
+	totalExamined := 0
+	var lastKey map[string]*dynamodb.AttributeValue
 	var errOfSearch error
-	isStopped := false
+	areGamesFinished := false
 
-	for {
-		logger := logger.With(zap.Int("round", round+1))
-		matchedGames, lastKey, examined, errOfSearch = getGamesAnalyseAndUpdateStatus(logger, lastKey, examined, matchedGames)
-		if errOfSearch != nil {
-			break
-		}
+	shouldTerminate := func() bool {
+		isSearchWeak := len(totalMatchedGames) >= MaxGamesToFind
+		hasSearchFailed := errOfSearch != nil
+		return isSearchWeak || areGamesFinished || hasSearchFailed
+	}
 
-		if len(matchedGames) >= StopSearchIfFound {
-			logger.Info("stopping the whole search because of the limit")
-			isStopped = true
-			break
-		}
+	isTerminated := false
+	waitingForTermination := sync.WaitGroup{}
+	waitingForTermination.Add(1)
 
-		round++
+	watingForWorkersToFinish := sync.WaitGroup{}
 
-		if len(lastKey) == 0 {
-			break
+	releasResources := func() {
+		waitingForTermination.Wait()
+		watingForWorkersToFinish.Wait()
+		close(matchingResultChan)
+		close(expansionTrggeringChan)
+	}
+
+	go releasResources()
+
+	expansionTrggeringChanIsClosed := false
+	matchingResultChanIsClosed := false
+	for !expansionTrggeringChanIsClosed && !matchingResultChanIsClosed {
+		select {
+		case _, expansionTrggeringChanIsAlive := <-expansionTrggeringChan:
+			if !expansionTrggeringChanIsAlive {
+				expansionTrggeringChanIsClosed = true
+				break
+			}
+			if shouldTerminate() {
+				if !isTerminated {
+					isTerminated = true
+					waitingForTermination.Done()
+				}
+				break
+			}
+
+			round++
+			var gamePgns []GamePgn
+			lastKey, gamePgns, errOfSearch = fetchGames(logger, round, lastKey)
+			areGamesFinished = len(lastKey) == 0
+			go analyseGames(logger, gamePgns, matchingResultChan)
+			watingForWorkersToFinish.Add(1)
+
+		case result, matchingResultChanIsAlive := <-matchingResultChan:
+			if !matchingResultChanIsAlive {
+				matchingResultChanIsClosed = true
+				break
+			}
+			if result.errFromSearch != nil {
+				errOfSearch = result.errFromSearch
+			}
+			matchedGames := result.matchedGames
+			totalMatchedGames = append(totalMatchedGames, matchedGames...)
+			totalExamined += result.examined
+			now := db.Zuludatetime(time.Now())
+			errOfSearch = searchesTable.UpdateMatchings(command.SearchId, totalExamined, totalMatchedGames, now, finder.searchInfoExpiresIn)
+			expansionTrggeringChan <- expand{}
+			watingForWorkersToFinish.Done()
 		}
 	}
 
 	logger.Info("search finished")
 
 	searchStatus := searches.SearchedAll
-	if isStopped || errOfSearch != nil {
+	if len(totalMatchedGames) >= MaxGamesToFind || errOfSearch != nil {
 		searchStatus = searches.SearchedPartially
 	}
 
 	logger.Info("updating the search record")
 
-	err = searches.SearchesTable{
-		Name:           finder.searchesTableName,
-		DynamodbClient: dynamodbClient,
-	}.UpdateStatus(command.SearchId, searchStatus)
+	err = searchesTable.UpdateStatus(command.SearchId, searchStatus)
 
 	if err != nil {
 		logger.Error("impossible to update the search record", zap.Error(err))

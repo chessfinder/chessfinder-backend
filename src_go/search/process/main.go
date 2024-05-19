@@ -56,6 +56,9 @@ func main() {
 		searchInfoExpiresIn:  searchInfoExpiresIn,
 		awsConfig:            awsConfig,
 		notificationTopicArn: notificationTopicArn,
+		maxGamesPerRequest:   500,
+		maxGamesPerSearcher:  2500,
+		maxParallelSearchers: 10,
 		searcher: DelegatedBoardSearcher{
 			FunctionName: chessfinderSearchCoreFunctionName,
 			AwsConfig:    awsConfig,

@@ -27,14 +27,14 @@ type MockedBoardSearcher struct {
 	validPgn string
 }
 
-func (searcher MockedBoardSearcher) Match(requestId string, board string, games []GamePgn, logger *zap.Logger) (result []string, examined int, err error) {
+func (searcher MockedBoardSearcher) Match(requestId string, board string, games []GamePgn, newLogger zap.Logger) (result []string, examined int, err error) {
 	for _, game := range games {
 		if strings.Contains(game.Pgn, searcher.validPgn) {
 			result = append(result, game.Resource)
 		}
 		examined++
 
-		if len(result) >= StopSearchIfFound {
+		if len(result) >= MaxGamesToFind {
 			break
 		}
 
@@ -76,9 +76,102 @@ var gamesTable = games.GamesTable{
 func Test_when_there_is_a_registered_search_BoardFinder_should_look_through_all_games(t *testing.T) {
 	defer wiremockClient.Reset()
 
-	startOfTest := time.Now().UTC()
+	finder.maxGamesPerRequest = 500
+	finder.maxGamesPerSearcher = 2500
+	finder.maxParallelSearchers = 10
 
 	var err error
+
+	startOfTest := time.Now().UTC()
+
+	userResource := uuid.New().String()
+	downloadStartedAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
+	searchId := searches.NewSearchId(userResource, &downloadStartedAt, "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????")
+	total := 0
+
+	if gameRecords, err := loadGameRecords(userResource, searchId.String(), "testdata/2022-10.json"); assert.NoError(t, err) {
+		err = gamesTable.PutGameRecords(gameRecords)
+		assert.NoError(t, err)
+		total += len(gameRecords)
+
+	}
+
+	if gameRecords, err := loadGameRecords(userResource, searchId.String(), "testdata/2022-11.json"); assert.NoError(t, err) {
+		err = gamesTable.PutGameRecords(gameRecords)
+		assert.NoError(t, err)
+		total += len(gameRecords)
+	}
+
+	searchAtartAt := db.Zuludatetime(startOfTest.Add(-1 * time.Hour))
+
+	searchRecord := searches.SearchRecord{
+		SearchId:       searchId,
+		StartAt:        searchAtartAt,
+		LastExaminedAt: searchAtartAt,
+		Examined:       0,
+		Total:          total,
+		Matched:        []string{},
+		Status:         searches.InProgress,
+		ExpiresAt:      dynamodbattribute.UnixTime(startOfTest.Add(24 * time.Hour)),
+	}
+
+	err = searches.SearchesTable{
+		Name:           finder.searchesTableName,
+		DynamodbClient: dynamodbClient,
+	}.PutSearchRecord(searchRecord)
+
+	assert.NoError(t, err)
+
+	command :=
+		events.SQSMessage{
+			Body: fmt.Sprintf(
+				`
+						{
+							"searchId": "%s",
+							"board": "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????",
+							"userResource": "%s"
+						}
+					`,
+				searchId,
+				userResource,
+			),
+			MessageId: "1",
+		}
+
+	actualCommandsProcessed, err := finder.Find(events.SQSEvent{Records: []events.SQSMessage{command}})
+	assert.NoError(t, err)
+	expectedCommandsProcessed := events.SQSEventResponse{
+		BatchItemFailures: nil,
+	}
+	assert.Equal(t, expectedCommandsProcessed, actualCommandsProcessed)
+
+	actualSearchRecord, err := searchesTable.GetSearchRecord(searchId.String())
+	assert.NoError(t, err)
+
+	startOfChecking := time.Now().UTC()
+
+	assert.Equal(t, total, actualSearchRecord.Examined)
+	assert.Equal(t, total, actualSearchRecord.Total)
+	assert.Equal(t, searches.SearchedAll, actualSearchRecord.Status)
+	assert.True(t, startOfChecking.After(actualSearchRecord.LastExaminedAt.ToTime()))
+	assert.True(t, startOfTest.Before(actualSearchRecord.LastExaminedAt.ToTime()))
+	assert.True(t, startOfTest.Add(finder.searchInfoExpiresIn-time.Second).Before(time.Time(actualSearchRecord.ExpiresAt)))
+	assert.True(t, startOfChecking.Add(finder.searchInfoExpiresIn+time.Second).After(time.Time(actualSearchRecord.ExpiresAt)))
+
+	assert.ElementsMatch(t, []string{"https://www.chess.com/game/live/63025767719"}, actualSearchRecord.Matched)
+}
+
+func Test_BoardFinder_should_look_through_all_games_in_parallel(t *testing.T) {
+	defer wiremockClient.Reset()
+
+	finder.maxGamesPerRequest = 10
+	finder.maxGamesPerSearcher = 20
+	finder.maxParallelSearchers = 500
+
+	var err error
+
+	startOfTest := time.Now().UTC()
+
 	userResource := uuid.New().String()
 	downloadStartedAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	searchId := searches.NewSearchId(userResource, &downloadStartedAt, "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????")
@@ -196,9 +289,14 @@ func Test_when_there_is_no_registered_search_BoardFinder_should_skip(t *testing.
 func Test_when_there_are_more_then_10_games_that_have_the_same_position_BoardFinder_should_stop(t *testing.T) {
 	defer wiremockClient.Reset()
 
-	startOfTest := time.Now().UTC()
+	finder.maxGamesPerRequest = 500
+	finder.maxGamesPerSearcher = 2500
+	finder.maxParallelSearchers = 10
 
 	var err error
+
+	startOfTest := time.Now().UTC()
+
 	userResource := uuid.New().String()
 	downloadStartedAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	searchId := searches.NewSearchId(userResource, &downloadStartedAt, "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????")
@@ -263,7 +361,7 @@ func Test_when_there_are_more_then_10_games_that_have_the_same_position_BoardFin
 
 	startOfChecking := time.Now().UTC()
 
-	assert.Equal(t, StopSearchIfFound, actualSearchRecord.Examined)
+	assert.Equal(t, MaxGamesToFind, actualSearchRecord.Examined)
 	assert.Equal(t, total, actualSearchRecord.Total)
 	assert.Equal(t, searches.SearchedPartially, actualSearchRecord.Status)
 	assert.True(t, startOfChecking.After(actualSearchRecord.LastExaminedAt.ToTime()))
@@ -284,6 +382,94 @@ func Test_when_there_are_more_then_10_games_that_have_the_same_position_BoardFin
 		"https://www.chess.com/game/live/52671679953",
 	}
 	assert.ElementsMatch(t, expectedMatchedGames, actualSearchRecord.Matched)
+}
+
+func Test_when_there_are_more_then_10_games_that_have_the_same_position_BoardFinder_should_stop_even_if_running_in_parallel(t *testing.T) {
+	defer wiremockClient.Reset()
+
+	finder.maxGamesPerRequest = 10
+	finder.maxGamesPerSearcher = 20
+	finder.maxParallelSearchers = 500
+
+	var err error
+
+	startOfTest := time.Now().UTC()
+
+	userResource := uuid.New().String()
+	downloadStartedAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
+	searchId := searches.NewSearchId(userResource, &downloadStartedAt, "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????")
+	total := 0
+	repeatingGamesAmount := 0
+
+	if gameRecords, err := loadGameRecords(userResource, searchId.String(), "testdata/2022-07_repeating_games.json"); assert.NoError(t, err) {
+		err = gamesTable.PutGameRecords(gameRecords)
+		assert.NoError(t, err)
+		repeatingGamesAmount = len(gameRecords)
+		total += len(gameRecords)
+	}
+
+	if gameRecords, err := loadGameRecords(userResource, searchId.String(), "testdata/2022-08.json"); assert.NoError(t, err) {
+		err = gamesTable.PutGameRecords(gameRecords)
+		assert.NoError(t, err)
+		total += len(gameRecords)
+	}
+
+	searchAtartAt := db.Zuludatetime(startOfTest.Add(-1 * time.Hour))
+
+	searchRecord := searches.SearchRecord{
+		SearchId:       searchId,
+		StartAt:        searchAtartAt,
+		LastExaminedAt: searchAtartAt,
+		Examined:       0,
+		Total:          total,
+		Matched:        []string{},
+		Status:         searches.InProgress,
+		ExpiresAt:      dynamodbattribute.UnixTime(startOfTest.Add(24 * time.Hour)),
+	}
+
+	err = searches.SearchesTable{
+		Name:           finder.searchesTableName,
+		DynamodbClient: dynamodbClient,
+	}.PutSearchRecord(searchRecord)
+	assert.NoError(t, err)
+
+	command :=
+		events.SQSMessage{
+			Body: fmt.Sprintf(
+				`
+						{
+							"searchId": "%s",
+							"board": "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????",
+							"userResource": "%s"
+						}
+					`,
+				searchId,
+				userResource,
+			),
+			MessageId: "1",
+		}
+
+	actualCommandsProcessed, err := finder.Find(events.SQSEvent{Records: []events.SQSMessage{command}})
+	assert.NoError(t, err)
+	expectedCommandsProcessed := events.SQSEventResponse{
+		BatchItemFailures: nil,
+	}
+	assert.Equal(t, expectedCommandsProcessed, actualCommandsProcessed)
+
+	actualSearchRecord, err := searchesTable.GetSearchRecord(searchId.String())
+	assert.NoError(t, err)
+
+	startOfChecking := time.Now().UTC()
+
+	assert.Less(t, actualSearchRecord.Examined, actualSearchRecord.Total)
+	assert.Equal(t, total, actualSearchRecord.Total)
+	assert.Equal(t, searches.SearchedPartially, actualSearchRecord.Status)
+	assert.True(t, startOfChecking.After(actualSearchRecord.LastExaminedAt.ToTime()))
+	assert.True(t, startOfTest.Before(actualSearchRecord.LastExaminedAt.ToTime()))
+	assert.True(t, startOfTest.Add(finder.searchInfoExpiresIn-time.Second).Before(time.Time(actualSearchRecord.ExpiresAt)))
+	assert.True(t, startOfChecking.Add(finder.searchInfoExpiresIn+time.Second).After(time.Time(actualSearchRecord.ExpiresAt)))
+
+	assert.Less(t, len(actualSearchRecord.Matched), repeatingGamesAmount)
 }
 
 func loadGameRecords(userResource string, archiveMonth string, fileRelativePath string) (gameRecords []games.GameRecord, err error) {

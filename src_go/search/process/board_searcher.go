@@ -12,7 +12,7 @@ import (
 )
 
 type BoardSearcher interface {
-	Match(requestId string, board string, games []GamePgn, logger *zap.Logger) ([]string, int, error)
+	Match(requestId string, board string, games []GamePgn, newLogger zap.Logger) ([]string, int, error)
 }
 
 type GamePgn struct {
@@ -37,8 +37,8 @@ type SearchResponse struct {
 	MatchedGameResources []string `json:"matchedGameResources"`
 }
 
-func (searcher DelegatedBoardSearcher) Match(requestId string, board string, games []GamePgn, logger *zap.Logger) (matchingResult []string, examined int, err error) {
-	logger = logger.With(zap.String("functionName", searcher.FunctionName))
+func (searcher DelegatedBoardSearcher) Match(requestId string, board string, games []GamePgn, newLogger zap.Logger) (matchingResult []string, examined int, err error) {
+	logger := newLogger.With(zap.String("functionName", searcher.FunctionName))
 
 	awsSession, err := session.NewSession(searcher.AwsConfig)
 	if err != nil {
