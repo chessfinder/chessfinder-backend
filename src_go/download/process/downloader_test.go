@@ -6,21 +6,178 @@ import (
 	"time"
 
 	"github.com/aws/aws-lambda-go/events"
+	"github.com/aws/aws-sdk-go/aws"
 	"github.com/aws/aws-sdk-go/service/dynamodb"
 	"github.com/aws/aws-sdk-go/service/dynamodb/dynamodbattribute"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/archives"
-	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/downloads"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/games"
+	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/parallel_downloads"
+	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/zulu"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 )
 
-func Test_when_archive_is_partially_downloaded_CommitDownloader_should_download_remaining_games(t *testing.T) {
+func Test_when_pgn_filtering_is_on_GameDownloader_should_download_and_persist_only_the_moves_of_the_pgn(t *testing.T) {
+	defer wiremockClient.Reset()
+	downloader.pgnFilter = PgnSqueezer{}
+
+	startOfTest := time.Now().UTC()
+	startOfTest = startOfTest.Add(-time.Second)
+
+	var err error
+	username := uuid.New().String()
+	userResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%v", username)
+	archiveResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%s/games/2022/08", username)
+
+	archiveRecord := archives.ArchiveRecord{
+		UserResource: userResource,
+		ArchiveMonth: "2022/08",
+		Resource:     archiveResource,
+		Year:         2022,
+		Month:        8,
+		DownloadedAt: nil,
+		Downloaded:   0,
+	}
+
+	err = archivesTable.PutArchiveRecord(archiveRecord)
+	assert.NoError(t, err)
+
+	newGame1 := games.NewGameRecord(
+		userResource,
+		"2022/08",
+		"https://www.chess.com/game/live/53168947271",
+		"1. d4 b5 2. Nc3 Bb7 3. Nxb5 a6 4. Nc3 c6 5. e3 Qb6 6. Nf3 e6 7. Bd3 Bb4 8. Bd2 1-0",
+		1659429921,
+	)
+
+	newGame2 := games.NewGameRecord(
+		userResource,
+		"2022/08",
+		"https://www.chess.com/game/live/53168974013",
+		"1. d4 d5 2. c4 e6 3. Nc3 dxc4 4. e3 Nf6 5. Bxc4 b6 6. Nf3 Be7 7. O-O O-O 8. b3 Nc6 9. Nb1 a5 10. a4 Ba6 11. Nbd2 Bxc4 12. Nxc4 Nb4 13. Ba3 Ne4 14. Nfd2 Nxd2 15. Nxd2 Qd5 16. Nf3 Rfe8 17. Ne1 Nc6 18. Nd3 Bxa3 19. Rxa3 Ne7 20. Nf4 Qd6 21. Qd3 Qxa3 0-1",
+		1659430140,
+	)
+
+	newGame3 := games.NewGameRecord(
+		userResource,
+		"2022/08",
+		"https://www.chess.com/game/live/53169013011",
+		"1. d4 g6 2. Nc3 Bg7 3. Nf3 Nc6 4. e3 d6 5. Bb5 Bd7 6. O-O a6 7. Bxc6 Bxc6 8. d5 Bxc3 9. dxc6 Bxb2 10. Bxb2 Nf6 11. Bxf6 exf6 12. cxb7 Rb8 13. Rb1 O-O 14. Rb3 Qd7 15. Qd4 c5 16. Qxf6 Rxb7 17. Rxb7 Qxb7 18. Qxd6 Rb8 19. h3 c4 20. c3 Qb2 21. Qd2 Qb6 22. Qd4 Qb2 23. Qxc4 a5 24. Ne5 Qc2 25. Qxf7+ Kh8 26. Qf6+ Kg8 27. Qe6+ Kh8 28. Nf7+ Kg8 29. Nh6+ Kg7 30. Qe5+ Kxh6 31. Qxb8 Qxa2 32. Rb1 a4 33. Rb5 Qc2 34. Qf8# 1-0",
+		1659430643,
+	)
+
+	newGame4 := games.NewGameRecord(
+		userResource,
+		"2022/08",
+		"https://www.chess.com/game/live/53169604577",
+		"1. e4 e5 2. f4 exf4 3. Nf3 Nf6 4. e5 Ng4 5. d4 Be7 6. Bc4 O-O 7. Bxf4 d5 8. Bd3 f6 9. O-O fxe5 10. Bxe5 Nxe5 11. Nxe5 Nd7 12. Nc3 Nxe5 13. dxe5 Bc5+ 14. Kh1 b6 15. Nxd5 Bb7 16. Nf4 Rxf4 17. Rxf4 Qg5 18. Qf1 Rf8 19. Rxf8+ Bxf8 20. Bc4+ Kh8 21. Qxf8# 1-0",
+		1659431044,
+	)
+
+	newGame5 := games.NewGameRecord(
+		userResource,
+		"2022/08",
+		"https://www.chess.com/game/live/53170160741",
+		"1. e4 e5 2. Qh5 Nf6 3. Qxe5+ Qe7 4. Qxe7+ Bxe7 5. d3 O-O 6. Bg5 h6 7. Bxf6 Bxf6 8. c3 c6 9. Nf3 d5 10. e5 Re8 11. d4 Bg4 12. Be2 Bxf3 13. Bxf3 Bg5 14. Na3 f6 15. O-O fxe5 16. dxe5 Rxe5 17. Rfe1 Rxe1+ 18. Rxe1 Nd7 19. Nc2 Nb6 20. Nd4 c5 21. Ne6 Bd2 22. Re2 Re8 23. Kf1 d4 24. cxd4 cxd4 25. Nxd4 Rxe2 26. Bxe2 Nd5 27. Bc4 1-0",
+		1659431342,
+	)
+
+	newGame6 := games.NewGameRecord(
+		userResource,
+		"2022/08",
+		"https://www.chess.com/game/live/53170213967",
+		"1. e4 e5 2. Bc4 Nf6 3. Nf3 h6 4. d4 exd4 5. Nxd4 Bc5 6. O-O O-O 7. e5 Bxd4 8. Qxd4 Nc6 9. Qf4 Ng4 10. Qxg4 d5 11. Bxh6 Bxg4 0-1",
+		1659431445,
+	)
+
+	startedAt := zulu.DateTimeFromTime(startOfTest.Add(-10 * time.Hour))
+	downloadId := parallel_downloads.NewDownloadId(userResource, startedAt)
+
+	download := parallel_downloads.NewDownloadArchiveRecord(
+		downloadId,
+		"2022/08",
+	)
+	err = persisitDownloadArchiveRecord(download)
+	assert.NoError(t, err)
+
+	stubDownload, err := downloader.stubChessDotCom(username, "2022", "08")
+	assert.NoError(t, err)
+
+	err = wiremockClient.StubFor(stubDownload)
+	assert.NoError(t, err)
+
+	command :=
+		events.SQSMessage{
+			Body: fmt.Sprintf(
+				`
+				{
+					"userResource": "%s",
+					"archiveMonth": "%s",
+					"archiveResource": "%s",
+					"downloadId": "%s",
+					"hehe": "💣"
+				}
+			`,
+				userResource,
+				"2022/08",
+				archiveResource,
+				downloadId,
+			),
+			MessageId: "1",
+		}
+
+	actualCommandsProcessed, err := downloader.Download(events.SQSEvent{Records: []events.SQSMessage{command}})
+	assert.NoError(t, err)
+
+	startOfChecking := time.Now().UTC()
+	startOfChecking = startOfChecking.Add(time.Second)
+
+	expectedCommandsProcessed := events.SQSEventResponse{
+		BatchItemFailures: nil,
+	}
+	assert.Equal(t, expectedCommandsProcessed, actualCommandsProcessed)
+
+	actualArchive, err := archivesTable.GetArchiveRecord(userResource, "2022/08")
+	assert.NoError(t, err)
+	assert.NotNil(t, actualArchive)
+
+	assert.Equal(t, 6, actualArchive.Downloaded)
+	assert.True(t, startOfChecking.After(actualArchive.DownloadedAt.ToTime()))
+	assert.True(t, startOfTest.Before(actualArchive.DownloadedAt.ToTime()))
+
+	var noKey map[string]*dynamodb.AttributeValue
+	actualGames, _, err := gamesTable.QueryGames(userResource, noKey, 1000)
+	assert.NoError(t, err)
+
+	expectedGames := []games.GameRecord{
+		newGame1,
+		newGame2,
+		newGame3,
+		newGame4,
+		newGame5,
+		newGame6,
+	}
+
+	assert.ElementsMatch(t, expectedGames, actualGames)
+
+	actualDownload, err := fetchDownloadArchiveRecord(downloadId.String(), "2022/08")
+	assert.NoError(t, err)
+	assert.NotNil(t, actualDownload)
+
+	assert.Equal(t, parallel_downloads.DownloadSucceeded, actualDownload.DownloadStatus)
+	assert.WithinRange(t, actualDownload.DownloadedAt.ToTime(), startOfTest, startOfChecking)
+
+	verifyDownloadedCall, err := wiremockClient.Verify(stubDownload.Request(), 1)
+	assert.NoError(t, err)
+	assert.True(t, verifyDownloadedCall)
+}
+func Test_when_archive_is_partially_downloaded_GameDownloader_should_download_remaining_games(t *testing.T) {
 	defer wiremockClient.Reset()
 	downloader.pgnFilter = IdentityPgnFilter{}
 
 	startOfTest := time.Now().UTC()
+	startOfTest = startOfTest.Add(-time.Second)
 
 	var err error
 	username := uuid.New().String()
@@ -93,23 +250,14 @@ func Test_when_archive_is_partially_downloaded_CommitDownloader_should_download_
 	err = gamesTable.PutGameRecords([]games.GameRecord{existingGame1, existingGame2, existingGame3})
 	assert.NoError(t, err)
 
-	downloadId := downloads.NewDownloadId(userResource)
-	startedAt := db.Zuludatetime(startOfTest.Add(-10 * time.Hour))
-	lastArchiveDownloadedAt := db.Zuludatetime(startOfTest.Add(-1 * time.Hour))
-	expiresAt := startOfTest.Add(14 * time.Hour)
-	downloadRecord := downloads.DownloadRecord{
-		DownloadId:       downloadId,
-		StartAt:          startedAt,
-		LastDownloadedAt: lastArchiveDownloadedAt,
-		Succeed:          3,
-		Failed:           0,
-		Done:             3,
-		Pending:          2,
-		Total:            5,
-		ExpiresAt:        dynamodbattribute.UnixTime(expiresAt),
-	}
+	startedAt := zulu.DateTimeFromTime(startOfTest.Add(-10 * time.Hour))
+	downloadId := parallel_downloads.NewDownloadId(userResource, startedAt)
 
-	err = downloadsTable.PutDownloadRecord(downloadRecord)
+	download := parallel_downloads.NewDownloadArchiveRecord(
+		downloadId,
+		"2022/08",
+	)
+	err = persisitDownloadArchiveRecord(download)
 	assert.NoError(t, err)
 
 	stubDownload, err := downloader.stubChessDotCom(username, "2022", "08")
@@ -142,6 +290,7 @@ func Test_when_archive_is_partially_downloaded_CommitDownloader_should_download_
 	assert.NoError(t, err)
 
 	startOfChecking := time.Now().UTC()
+	startOfChecking = startOfChecking.Add(time.Second)
 
 	expectedCommandsProcessed := events.SQSEventResponse{
 		BatchItemFailures: nil,
@@ -171,30 +320,23 @@ func Test_when_archive_is_partially_downloaded_CommitDownloader_should_download_
 	assert.Equal(t, 6, len(actualGames))
 	assert.ElementsMatch(t, expectedGames, actualGames)
 
-	actualDownload, err := downloadsTable.GetDownloadRecord(downloadId.String())
+	actualDownload, err := fetchDownloadArchiveRecord(downloadId.String(), "2022/08")
 	assert.NoError(t, err)
-	assert.NotNil(t, actualDownload)
 
-	assert.Equal(t, 0, actualDownload.Failed)
-	assert.Equal(t, 4, actualDownload.Succeed)
-	assert.Equal(t, 4, actualDownload.Done)
-	assert.Equal(t, 1, actualDownload.Pending)
-	assert.Equal(t, 5, actualDownload.Total)
-	assert.True(t, startOfTest.Before(actualDownload.LastDownloadedAt.ToTime()))
-	assert.True(t, startOfChecking.After(actualDownload.LastDownloadedAt.ToTime()))
-	assert.True(t, startOfTest.Add(downloader.downloadInfoExpiresIn-time.Second).Before(time.Time(actualDownload.ExpiresAt)))
-	assert.True(t, startOfChecking.Add(downloader.downloadInfoExpiresIn+time.Second).After(time.Time(actualDownload.ExpiresAt)))
+	assert.Equal(t, parallel_downloads.DownloadSucceeded, actualDownload.DownloadStatus)
+	assert.WithinRange(t, actualDownload.DownloadedAt.ToTime(), startOfTest, startOfChecking)
 
 	verifyDownloadedCall, err := wiremockClient.Verify(stubDownload.Request(), 1)
 	assert.NoError(t, err)
 	assert.True(t, verifyDownloadedCall)
 }
 
-func Test_when_archive_is_not_downloaded_CommitDownloader_should_download_all_games(t *testing.T) {
+func Test_when_archive_is_not_downloaded_GameDownloader_should_download_all_games(t *testing.T) {
 	defer wiremockClient.Reset()
 	downloader.pgnFilter = IdentityPgnFilter{}
 
 	startOfTest := time.Now().UTC()
+	startOfTest = startOfTest.Add(-time.Second)
 
 	var err error
 
@@ -263,23 +405,14 @@ func Test_when_archive_is_not_downloaded_CommitDownloader_should_download_all_ga
 		1659431445,
 	)
 
-	downloadId := downloads.NewDownloadId(userResource)
-	startedAt := db.Zuludatetime(startOfTest.Add(-10 * time.Hour))
-	lastArchiveDownloadedAt := db.Zuludatetime(startOfTest.Add(-1 * time.Hour))
-	expiresAt := startOfTest.Add(14 * time.Hour)
-	downloadRecord := downloads.DownloadRecord{
-		DownloadId:       downloadId,
-		StartAt:          startedAt,
-		LastDownloadedAt: lastArchiveDownloadedAt,
-		Succeed:          3,
-		Failed:           0,
-		Done:             3,
-		Pending:          2,
-		Total:            5,
-		ExpiresAt:        dynamodbattribute.UnixTime(expiresAt),
-	}
+	startedAt := zulu.DateTimeFromTime(startOfTest.Add(-10 * time.Hour))
+	downloadId := parallel_downloads.NewDownloadId(userResource, startedAt)
 
-	err = downloadsTable.PutDownloadRecord(downloadRecord)
+	download := parallel_downloads.NewDownloadArchiveRecord(
+		downloadId,
+		"2022/08",
+	)
+	err = persisitDownloadArchiveRecord(download)
 	assert.NoError(t, err)
 
 	stubDownload, err := downloader.stubChessDotCom(username, "2022", "08")
@@ -312,6 +445,7 @@ func Test_when_archive_is_not_downloaded_CommitDownloader_should_download_all_ga
 	assert.NoError(t, err)
 
 	startOfChecking := time.Now().UTC()
+	startOfChecking = startOfChecking.Add(time.Second)
 
 	expectedCommandsProcessed := events.SQSEventResponse{
 		BatchItemFailures: nil,
@@ -340,29 +474,23 @@ func Test_when_archive_is_not_downloaded_CommitDownloader_should_download_all_ga
 
 	assert.ElementsMatch(t, expectedGames, actualGames)
 
-	actualDownload, err := downloadsTable.GetDownloadRecord(downloadId.String())
+	actualDownload, err := fetchDownloadArchiveRecord(downloadId.String(), "2022/08")
 	assert.NoError(t, err)
 	assert.NotNil(t, actualDownload)
 
-	assert.Equal(t, 0, actualDownload.Failed)
-	assert.Equal(t, 4, actualDownload.Succeed)
-	assert.Equal(t, 4, actualDownload.Done)
-	assert.Equal(t, 1, actualDownload.Pending)
-	assert.Equal(t, 5, actualDownload.Total)
-	assert.True(t, startOfTest.Before(actualDownload.LastDownloadedAt.ToTime()))
-	assert.True(t, startOfChecking.After(actualDownload.LastDownloadedAt.ToTime()))
-	assert.True(t, startOfTest.Add(downloader.downloadInfoExpiresIn-time.Second).Before(time.Time(actualDownload.ExpiresAt)))
-	assert.True(t, startOfChecking.Add(downloader.downloadInfoExpiresIn+time.Second).After(time.Time(actualDownload.ExpiresAt)))
+	assert.Equal(t, parallel_downloads.DownloadSucceeded, actualDownload.DownloadStatus)
+	assert.WithinRange(t, actualDownload.DownloadedAt.ToTime(), startOfTest, startOfChecking)
 
 	verifyDownloadedCall, err := wiremockClient.Verify(stubDownload.Request(), 1)
 	assert.NoError(t, err)
 	assert.True(t, verifyDownloadedCall)
 }
 
-func Test_when_archive_is_fully_downloaded_CommitDownloader_should_skip_the_process(t *testing.T) {
+func Test_when_archive_is_fully_downloaded_GameDownloader_should_skip_the_process(t *testing.T) {
 	defer wiremockClient.Reset()
 
 	startOfTest := time.Now().UTC()
+	startOfTest = startOfTest.Add(-time.Second)
 
 	downloader.pgnFilter = IdentityPgnFilter{}
 
@@ -387,23 +515,17 @@ func Test_when_archive_is_fully_downloaded_CommitDownloader_should_skip_the_proc
 	err = archivesTable.PutArchiveRecord(archiveRecord)
 	assert.NoError(t, err)
 
-	downloadId := downloads.NewDownloadId(userResource)
-	startedAt := db.Zuludatetime(startOfTest.Add(-10 * time.Hour))
-	lastArchiveDownloadedAt := db.Zuludatetime(startOfTest.Add(-1 * time.Hour))
-	expiresAt := startOfTest.Add(14 * time.Hour)
-	downloadRecord := downloads.DownloadRecord{
-		DownloadId:       downloadId,
-		StartAt:          startedAt,
-		LastDownloadedAt: lastArchiveDownloadedAt,
-		Succeed:          3,
-		Failed:           0,
-		Done:             3,
-		Pending:          2,
-		Total:            5,
-		ExpiresAt:        dynamodbattribute.UnixTime(expiresAt),
-	}
+	startedAt := zulu.DateTimeFromTime(startOfTest.Add(-10 * time.Hour))
+	downloadId := parallel_downloads.NewDownloadId(userResource, startedAt)
 
-	err = downloadsTable.PutDownloadRecord(downloadRecord)
+	download := parallel_downloads.NewDownloadArchiveRecord(
+		downloadId,
+		"2022/08",
+	)
+	download.DownloadStatus = parallel_downloads.DownloadSucceeded
+	downloadedAt := zulu.DateTimeFromTime(startOfTest.Add(-1 * time.Hour))
+	download.DownloadedAt = &downloadedAt
+	err = persisitDownloadArchiveRecord(download)
 	assert.NoError(t, err)
 
 	stubDownload, err := downloader.stubChessDotCom(username, "2022", "08")
@@ -434,7 +556,9 @@ func Test_when_archive_is_fully_downloaded_CommitDownloader_should_skip_the_proc
 
 	actualCommandsProcessed, err := downloader.Download(events.SQSEvent{Records: []events.SQSMessage{command}})
 	assert.NoError(t, err)
+
 	startOfChecking := time.Now().UTC()
+	startOfChecking = startOfChecking.Add(time.Second)
 
 	expectedCommandsProcessed := events.SQSEventResponse{
 		BatchItemFailures: nil,
@@ -448,29 +572,22 @@ func Test_when_archive_is_fully_downloaded_CommitDownloader_should_skip_the_proc
 	assert.Equal(t, 6, actualArchive.Downloaded)
 	assert.Equal(t, lastDownloadedAt, *actualArchive.DownloadedAt)
 
-	actualDownload, err := downloadsTable.GetDownloadRecord(downloadId.String())
+	actualDownload, err := fetchDownloadArchiveRecord(downloadId.String(), "2022/08")
 	assert.NoError(t, err)
 	assert.NotNil(t, actualDownload)
 
-	assert.Equal(t, 0, actualDownload.Failed)
-	assert.Equal(t, 4, actualDownload.Succeed)
-	assert.Equal(t, 4, actualDownload.Done)
-	assert.Equal(t, 1, actualDownload.Pending)
-	assert.Equal(t, 5, actualDownload.Total)
-	assert.True(t, startOfTest.Before(actualDownload.LastDownloadedAt.ToTime()))
-	assert.True(t, startOfChecking.After(actualDownload.LastDownloadedAt.ToTime()))
-	assert.True(t, startOfTest.Add(downloader.downloadInfoExpiresIn-time.Second).Before(time.Time(actualDownload.ExpiresAt)))
-	assert.True(t, startOfChecking.Add(downloader.downloadInfoExpiresIn+time.Second).After(time.Time(actualDownload.ExpiresAt)))
+	assert.WithinRange(t, actualDownload.DownloadedAt.ToTime(), startOfTest, startOfChecking)
 
 	verifyDownloadedCall, err := wiremockClient.Verify(stubDownload.Request(), 0)
 	assert.NoError(t, err)
 	assert.True(t, verifyDownloadedCall)
 }
 
-func Test_when_archive_does_not_exists_CommitDownloader_should_skip_the_process(t *testing.T) {
+func Test_when_archive_does_not_exists_GameDownloader_should_skip_the_process(t *testing.T) {
 	defer wiremockClient.Reset()
 
 	startOfTest := time.Now().UTC()
+	startOfTest = startOfTest.Add(-time.Second)
 
 	downloader.pgnFilter = IdentityPgnFilter{}
 
@@ -479,23 +596,15 @@ func Test_when_archive_does_not_exists_CommitDownloader_should_skip_the_process(
 	userResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%v", username)
 	archiveResource := fmt.Sprintf("http://0.0.0.0:18443/pub/player/%s/games/2022/08", username)
 
-	downloadId := downloads.NewDownloadId(userResource)
-	startedAt := db.Zuludatetime(startOfTest.Add(-10 * time.Hour))
-	lastArchiveDownloadedAt := db.Zuludatetime(startOfTest.Add(-1 * time.Hour))
-	expiresAt := startOfTest.Add(14 * time.Hour)
-	downloadRecord := downloads.DownloadRecord{
-		DownloadId:       downloadId,
-		StartAt:          startedAt,
-		LastDownloadedAt: lastArchiveDownloadedAt,
-		Succeed:          3,
-		Failed:           0,
-		Done:             3,
-		Pending:          2,
-		Total:            5,
-		ExpiresAt:        dynamodbattribute.UnixTime(expiresAt),
-	}
+	startedAt := zulu.DateTimeFromTime(startOfTest.Add(-10 * time.Hour))
+	downloadId := parallel_downloads.NewDownloadId(userResource, startedAt)
 
-	err = downloadsTable.PutDownloadRecord(downloadRecord)
+	download := parallel_downloads.NewDownloadArchiveRecord(
+		downloadId,
+		"2022/08",
+	)
+	download.DownloadStatus = parallel_downloads.DownloadSucceeded
+	err = persisitDownloadArchiveRecord(download)
 	assert.NoError(t, err)
 
 	stubDownload, err := downloader.stubChessDotCom(username, "2022", "08")
@@ -528,27 +637,71 @@ func Test_when_archive_does_not_exists_CommitDownloader_should_skip_the_process(
 	assert.NoError(t, err)
 
 	startOfChecking := time.Now().UTC()
+	startOfChecking = startOfChecking.Add(time.Second)
 
 	expectedCommandsProcessed := events.SQSEventResponse{
 		BatchItemFailures: nil,
 	}
 	assert.Equal(t, expectedCommandsProcessed, actualCommandsProcessed)
 
-	actualDownload, err := downloadsTable.GetDownloadRecord(downloadId.String())
+	actualDownload, err := fetchDownloadArchiveRecord(downloadId.String(), "2022/08")
 	assert.NoError(t, err)
 	assert.NotNil(t, actualDownload)
 
-	assert.Equal(t, 0, actualDownload.Failed)
-	assert.Equal(t, 4, actualDownload.Succeed)
-	assert.Equal(t, 4, actualDownload.Done)
-	assert.Equal(t, 1, actualDownload.Pending)
-	assert.Equal(t, 5, actualDownload.Total)
-	assert.True(t, startOfTest.Before(actualDownload.LastDownloadedAt.ToTime()))
-	assert.True(t, startOfChecking.After(actualDownload.LastDownloadedAt.ToTime()))
-	assert.True(t, startOfTest.Add(downloader.downloadInfoExpiresIn-time.Second).Before(time.Time(actualDownload.ExpiresAt)))
-	assert.True(t, startOfChecking.Add(downloader.downloadInfoExpiresIn+time.Second).After(time.Time(actualDownload.ExpiresAt)))
+	assert.Equal(t, parallel_downloads.DownloadSucceeded, actualDownload.DownloadStatus)
+	assert.WithinRange(t, actualDownload.DownloadedAt.ToTime(), startOfTest, startOfChecking)
 
 	verifyDownloadedCall, err := wiremockClient.Verify(stubDownload.Request(), 0)
 	assert.NoError(t, err)
 	assert.True(t, verifyDownloadedCall)
+}
+
+func fetchDownloadArchiveRecord(downloadId string, archiveMonth string) (downloadRecord *parallel_downloads.DownloadArchiveRecord, err error) {
+	items, err := dynamodbClient.GetItem(&dynamodb.GetItemInput{
+		TableName: aws.String(parallelDownloadsTable.Name),
+		Key: map[string]*dynamodb.AttributeValue{
+			"download_id": {
+				S: aws.String(downloadId),
+			},
+			"key": {
+				S: aws.String(parallel_downloads.DownloadArchiveSortKeyPrefix + "#" + archiveMonth),
+			},
+		},
+	})
+
+	if err != nil {
+		return
+	}
+
+	if len(items.Item) == 0 {
+		return
+	}
+
+	downloadRecordCadidate := parallel_downloads.DownloadArchiveRecord{}
+	err = dynamodbattribute.UnmarshalMap(items.Item, &downloadRecordCadidate)
+	if err != nil {
+		return
+	}
+
+	downloadRecord = &downloadRecordCadidate
+	return
+}
+
+func persisitDownloadArchiveRecord(downloadRecord parallel_downloads.DownloadArchiveRecord) (err error) {
+	items, err := dynamodbattribute.MarshalMap(downloadRecord)
+
+	if err != nil {
+		return
+	}
+
+	_, err = dynamodbClient.PutItem(&dynamodb.PutItemInput{
+		TableName: aws.String(parallelDownloadsTable.Name),
+		Item:      items,
+	})
+
+	if err != nil {
+		return
+	}
+
+	return
 }

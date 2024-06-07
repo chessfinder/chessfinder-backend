@@ -8,6 +8,7 @@ import (
 	"github.com/aws/aws-sdk-go/service/dynamodb"
 	"github.com/aws/aws-sdk-go/service/dynamodb/dynamodbattribute"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db"
+	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/zulu"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 )
@@ -15,9 +16,9 @@ import (
 func Test_SearchTable_should_persist_search_record_into_the_table(t *testing.T) {
 	var err error
 	userId := uuid.New().String()
-	downloadStartedAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
+	downloadStartedAt := zulu.DateTimeFromTime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	board := uuid.New().String()
-	seachId := NewSearchId(userId, &downloadStartedAt, board)
+	seachId := NewSearchId(userId, downloadStartedAt, board)
 
 	startAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	lastExaminedAt := db.Zuludatetime(time.Date(2023, time.September, 5, 19, 45, 17, 321000000, time.UTC))
@@ -73,9 +74,9 @@ func Test_SearchTable_should_persist_search_record_into_the_table(t *testing.T) 
 func Test_SearchTable_should_get_search_record_from_the_table(t *testing.T) {
 	var err error
 	userId := uuid.New().String()
-	downloadStartedAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
+	downloadStartedAt := zulu.DateTimeFromTime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	board := uuid.New().String()
-	seachId := NewSearchId(userId, &downloadStartedAt, board)
+	seachId := NewSearchId(userId, downloadStartedAt, board)
 
 	startAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	lastExaminedAt := db.Zuludatetime(time.Date(2023, time.September, 5, 19, 45, 17, 321000000, time.UTC))
@@ -137,9 +138,9 @@ func Test_SearchTable_should_update_the_search_record_matchings_in_the_table(t *
 	expiresIn := 24 * time.Hour
 
 	userId := uuid.New().String()
-	downloadStartedAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
+	downloadStartedAt := zulu.DateTimeFromTime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	board := uuid.New().String()
-	seachId := NewSearchId(userId, &downloadStartedAt, board)
+	seachId := NewSearchId(userId, downloadStartedAt, board)
 
 	startAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	lastExaminedAt := db.Zuludatetime(time.Date(2023, time.September, 5, 19, 45, 17, 321000000, time.UTC))
@@ -194,9 +195,9 @@ func Test_SearchTable_should_update_the_search_record_status_in_the_table(t *tes
 	var err error
 
 	userId := uuid.New().String()
-	downloadStartedAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
+	downloadStartedAt := zulu.DateTimeFromTime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	board := uuid.New().String()
-	seachId := NewSearchId(userId, &downloadStartedAt, board)
+	seachId := NewSearchId(userId, downloadStartedAt, board)
 
 	startAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	lastExaminedAt := db.Zuludatetime(time.Date(2023, time.September, 5, 19, 45, 17, 321000000, time.UTC))

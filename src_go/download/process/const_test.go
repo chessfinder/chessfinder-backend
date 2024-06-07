@@ -11,7 +11,6 @@ import (
 	"github.com/aws/aws-sdk-go/aws/session"
 	"github.com/aws/aws-sdk-go/service/dynamodb"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/archives"
-	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/downloads"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/games"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/parallel_downloads"
 	"github.com/wiremock/go-wiremock"
@@ -38,11 +37,6 @@ var downloader = GameDownloader{
 var awsSession = session.Must(session.NewSession(&awsConfig))
 var dynamodbClient = dynamodb.New(awsSession)
 var wiremockClient = wiremock.NewClient("http://0.0.0.0:18443")
-
-var downloadsTable = downloads.DownloadsTable{
-	Name:           downloader.downloadsTableName,
-	DynamodbClient: dynamodbClient,
-}
 
 var gamesTable = games.GamesTable{
 	Name:           downloader.gamesTableName,

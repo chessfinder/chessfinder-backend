@@ -8,7 +8,6 @@ import (
 	"github.com/aws/aws-sdk-go/service/dynamodb"
 	"github.com/aws/aws-sdk-go/service/sqs"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/archives"
-	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/downloads"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/parallel_downloads"
 	"github.com/wiremock/go-wiremock"
 )
@@ -27,7 +26,6 @@ var downloader = ArchiveDownloader{
 	downloadGamesQueueUrl:                    "http://localhost:4566/000000000000/chessfinder_sqs-DownloadGames.fifo",
 	chessDotComUrl:                           chessDotComUrl,
 	archivesTableName:                        "chessfinder_dynamodb-archivesV2",
-	downloadsTableName:                       "chessfinder_dynamodb-downloads",
 	parallelDownloadsTableName:               "chessfinder_dynamodb-parallelDownloads",
 	parallelDownloadsByUserResourceIndexName: "chessfinder_dynamodb-parallelDownloadsByUserResource",
 	notificationTopicArn:                     "arn:aws:sns:us-east-1:000000000000:chessfinder_notification-Notifications.fifo",
@@ -42,11 +40,6 @@ var dynamodbClient = dynamodb.New(awsSession)
 var sqsClient = sqs.New(awsSession)
 
 var wiremockClient = wiremock.NewClient("http://0.0.0.0:18443")
-
-var downloadsTable = downloads.DownloadsTable{
-	Name:           downloader.downloadsTableName,
-	DynamodbClient: dynamodbClient,
-}
 
 var parallelDownloadsTable = parallel_downloads.DownloadsTable{
 	Name:           downloader.parallelDownloadsTableName,

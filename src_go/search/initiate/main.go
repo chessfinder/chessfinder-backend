@@ -17,9 +17,14 @@ func main() {
 		panic(errors.New("ARCHIVES_TABLE_NAME is missing"))
 	}
 
-	downloadsTableName, downloadsTableNameExists := os.LookupEnv("DOWNLOADS_TABLE_NAME")
-	if !downloadsTableNameExists {
-		panic(errors.New("DOWNLOADS_TABLE_NAME is missing"))
+	parallelDownloadsTableName, parallelDownloadsTableNameExists := os.LookupEnv("PARALLEL_DOWNLOADS_TABLE_NAME")
+	if !parallelDownloadsTableNameExists {
+		panic(errors.New("PARALLEL_DOWNLOADS_TABLE_NAME is missing"))
+	}
+
+	parallelDownloadsByUserResourceIndexName, parallelDownloadsByUserResourceIndexNameExists := os.LookupEnv("PARALLEL_DOWNLOADS_BY_USER_RESOURCE_INDEX_NAME")
+	if !parallelDownloadsByUserResourceIndexNameExists {
+		panic(errors.New("PARALLEL_DOWNLOADS_BY_USER_RESOURCE_INDEX_NAME is missing"))
 	}
 
 	searchesTableName, searchesTableNameExists := os.LookupEnv("SEARCHES_TABLE_NAME")
@@ -62,13 +67,14 @@ func main() {
 	}
 
 	registrar := SearchRegistrar{
-		archivesTableName:   archivesTableName,
-		downloadsTableName:  downloadsTableName,
-		searchesTableName:   searchesTableName,
-		searchBoardQueueUrl: searchBoardQueueUrl,
-		searchInfoExpiresIn: searchInfoExpiresIn,
-		metricsNamespace:    theStackName,
-		awsConfig:           awsConfig,
+		archivesTableName:                        archivesTableName,
+		parallelDownloadsTableName:               parallelDownloadsTableName,
+		parallelDownloadsByUserResourceIndexName: parallelDownloadsByUserResourceIndexName,
+		searchesTableName:                        searchesTableName,
+		searchBoardQueueUrl:                      searchBoardQueueUrl,
+		searchInfoExpiresIn:                      searchInfoExpiresIn,
+		metricsNamespace:                         theStackName,
+		awsConfig:                                awsConfig,
 		validator: DelegatedBoardValidator{
 			FunctionName: chessfinderValidationCoreFunctionName,
 			AwsConfig:    awsConfig,

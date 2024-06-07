@@ -8,22 +8,7 @@ Parameters:
     Type: String
     Description: The name of the stack
 
-Resources:
-  DownloadsTable:
-    Type: AWS::DynamoDB::Table
-    Properties:
-      TableName: !Sub "${TheStackName}-downloads"
-      AttributeDefinitions:
-        - AttributeName: download_id
-          AttributeType: S
-      KeySchema:
-        - AttributeName: download_id
-          KeyType: HASH
-      BillingMode: PAY_PER_REQUEST
-      TimeToLiveSpecification:
-        AttributeName: expires_at
-        Enabled: true
-  
+Resources:  
   ParallelDownloads:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -101,9 +86,6 @@ Resources:
         Enabled: true
 
 Outputs:
-  DownloadsTableName:
-    Description: "Downloads Table Name"
-    Value: !Ref DownloadsTable
   ParallelDownloadsTableName:
     Description: "Parallel Downloads Table Name"
     Value: !Ref ParallelDownloads

@@ -34,6 +34,13 @@ func NoGameAvailable(username string) api.BusinessError {
 	}
 }
 
+func GamesAreNotDownloaded(username string) api.BusinessError {
+	return api.BusinessError{
+		Message: fmt.Sprintf("Games for %v are not downloaded!", username),
+		Code:    "NO_GAME_AVAILABLE",
+	}
+}
+
 var UserNameCannotBeEmpty = api.BusinessError{
 	Code:    "INVALID_USERNAME",
 	Message: "Username cannot be empty!",

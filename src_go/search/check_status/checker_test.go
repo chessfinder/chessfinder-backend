@@ -13,6 +13,7 @@ import (
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/api"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/searches"
+	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/zulu"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 )
@@ -38,9 +39,9 @@ func Test_search_result_is_delivered_if_there_is_a_search_for_given_id(t *testin
 	startOfTest := time.Now()
 
 	userId := uuid.New().String()
-	downloadStartedAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
+	downloadStartedAt := zulu.DateTimeFromTime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	board := uuid.New().String()
-	searchId := searches.NewSearchId(userId, &downloadStartedAt, board)
+	searchId := searches.NewSearchId(userId, downloadStartedAt, board)
 
 	event := events.APIGatewayV2HTTPRequest{
 		RequestContext: events.APIGatewayV2HTTPRequestContext{

@@ -13,11 +13,6 @@ import (
 
 func main() {
 
-	downloadsTableName, downloadsTableNameExists := os.LookupEnv("DOWNLOADS_TABLE_NAME")
-	if !downloadsTableNameExists {
-		panic(errors.New("DOWNLOADS_TABLE_NAME is missing"))
-	}
-
 	fasterDownloadParallelUnitsCandidate, fasterDownloadParallelUnitsExists := os.LookupEnv("FASTER_DOWNLOAD_PARALLEL_UNITS")
 	if !fasterDownloadParallelUnitsExists {
 		panic(errors.New("FASTER_DOWNLOAD_PARALLEL_UNITS is missing"))
@@ -81,7 +76,6 @@ func main() {
 
 	checker := ArchiveDownloader{
 		fasterDownloadParallelUnits:              fasterDownloadParallelUnits,
-		downloadsTableName:                       downloadsTableName,
 		parallelDownloadsTableName:               parallelDownloadsTableName,
 		parallelDownloadsByUserResourceIndexName: parallelDownloadsByUserResourceIndexName,
 		archivesTableName:                        archivesTableName,

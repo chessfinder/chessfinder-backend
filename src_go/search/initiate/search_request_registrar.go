@@ -12,27 +12,28 @@ import (
 	"github.com/aws/aws-sdk-go/service/dynamodb"
 	"github.com/aws/aws-sdk-go/service/sqs"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/api"
-	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/archives"
-	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/downloads"
+	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/parallel_downloads"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/searches"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/logging"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/metrics"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/queue"
+	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/zulu"
 	"go.uber.org/zap"
 )
 
 const UserResourcePrefix = "https://api.chess.com/pub/player/"
 
 type SearchRegistrar struct {
-	archivesTableName   string
-	downloadsTableName  string
-	searchesTableName   string
-	searchBoardQueueUrl string
-	searchInfoExpiresIn time.Duration
-	metricsNamespace    string
-	awsConfig           *aws.Config
-	validator           BoardValidator
+	archivesTableName                        string
+	parallelDownloadsTableName               string
+	parallelDownloadsByUserResourceIndexName string
+	searchesTableName                        string
+	searchBoardQueueUrl                      string
+	searchInfoExpiresIn                      time.Duration
+	metricsNamespace                         string
+	awsConfig                                *aws.Config
+	validator                                BoardValidator
 }
 
 func (registrar *SearchRegistrar) RegisterSearchRequest(event *events.APIGatewayV2HTTPRequest) (responseEvent events.APIGatewayV2HTTPResponse, err error) {
@@ -109,27 +110,35 @@ func (registrar *SearchRegistrar) RegisterSearchRequest(event *events.APIGateway
 		DynamodbClient: dynamodbClient,
 	}
 
-	downloadId := downloads.NewDownloadId(userResource)
-	exisitngDownload, err := downloads.DownloadsTable{
-		Name:           registrar.downloadsTableName,
+	downloadsByUSerResourcesIndex := parallel_downloads.DownloadsByUserResourceIndex{
+		IndexName:      registrar.parallelDownloadsByUserResourceIndexName,
+		TableName:      registrar.parallelDownloadsTableName,
 		DynamodbClient: dynamodbClient,
-	}.GetDownloadRecord(downloadId.String())
+	}
+
+	maybeExisitngDownload, err := downloadsByUSerResourcesIndex.LatestDownloadSummary(userResource)
 
 	if err != nil {
 		logger.Error("error while getting download record", zap.Error(err))
 		return
 	}
 
-	var exisitngDownloadStartedAt *db.ZuluDateTime = nil
-
-	if exisitngDownload != nil {
-		logger = logger.With(zap.String("downloadId", downloadId.String()))
-		logger.Info("download record found")
-		exisitngDownloadStartedAt = &exisitngDownload.StartAt
+	if maybeExisitngDownload == nil {
+		logger.Info("no download record is avaliable")
+		err = GamesAreNotDownloaded(searchRequest.Username)
+		return
 	}
 
-	exisitngSearchId := searches.NewSearchId(userResource, exisitngDownloadStartedAt, searchRequest.Board)
-	exisitngSearch, err := searchesTable.GetSearchRecord(exisitngSearchId.String())
+	logger = logger.With(zap.String("downloadId", maybeExisitngDownload.DownloadId.String()))
+	logger.Info("download record found")
+	exisitngDownloadStartedAt := maybeExisitngDownload.StartAt
+
+	searchId := searches.NewSearchId(userResource, zulu.DateTimeFromTime(exisitngDownloadStartedAt.ToTime()), searchRequest.Board)
+
+	logger = logger.With(zap.String("searchId", searchId.String()))
+	logger.Info("looking for exisitng for search record")
+
+	exisitngSearch, err := searchesTable.GetSearchRecord(searchId.String())
 	if err != nil {
 		logger.Error("error while getting search record", zap.Error(err))
 		return
@@ -171,11 +180,10 @@ func (registrar *SearchRegistrar) RegisterSearchRequest(event *events.APIGateway
 
 	if downloadedGames == 0 {
 		logger.Info("no game available")
-		err = NoGameAvailable(userResource)
+		err = NoGameAvailable(searchRequest.Username)
 		return
 	}
 
-	searchId := searches.NewSearchId(userResource, exisitngDownloadStartedAt, searchRequest.Board)
 	logger = logger.With(zap.String("searchResultId", searchId.String()))
 	now := time.Now()
 

@@ -2,14 +2,12 @@ package main
 
 import (
 	"encoding/json"
-	"strings"
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/aws/aws-sdk-go/aws"
 	"github.com/aws/aws-sdk-go/aws/session"
 	"github.com/aws/aws-sdk-go/service/dynamodb"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/api"
-	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/downloads"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/parallel_downloads"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/logging"
 	"go.uber.org/zap"
@@ -51,77 +49,37 @@ func (checker *DownloadStatusChecker) Check(event *events.APIGatewayV2HTTPReques
 
 	logger = logger.With(zap.String("downloadId", downloadId))
 
-	fasterDownloadIdDetected := false
-	if downloadIdPrefix := strings.Split(downloadId, "-")[0]; downloadIdPrefix == parallel_downloads.FasterDownloadIdPrefix {
-		fasterDownloadIdDetected = true
-	}
-
-	logger = logger.With(zap.Bool("fasterDownload", fasterDownloadIdDetected))
 	var downloadStatusResponse DownloadResultResponse
 
-	if fasterDownloadIdDetected {
-		parallelDownloadsTable := parallel_downloads.DownloadsTable{
-			Name:           checker.parallelDownloadsTableName,
-			DynamodbClient: dynamodbClient,
-		}
+	parallelDownloadsTable := parallel_downloads.DownloadsTable{
+		Name:           checker.parallelDownloadsTableName,
+		DynamodbClient: dynamodbClient,
+	}
 
-		var downloadRecord *parallel_downloads.DownloadRecord
+	var downloadRecord *parallel_downloads.DownloadRecord
 
-		downloadRecord, err = parallelDownloadsTable.GetDownloadRecord(downloadId)
+	downloadRecord, err = parallelDownloadsTable.GetDownloadRecord(downloadId)
 
-		if err != nil {
-			logger.Error("faild to get download record!", zap.Error(err))
-			return
-		}
+	if err != nil {
+		logger.Error("faild to get download record!", zap.Error(err))
+		return
+	}
 
-		if downloadRecord == nil {
-			logger.Error("no download record found!", zap.String("downloadId", downloadId))
-			err = DownloadNotFound(downloadId)
-			return
-		}
+	if downloadRecord == nil {
+		logger.Error("no download record found!", zap.String("downloadId", downloadId))
+		err = DownloadNotFound(downloadId)
+		return
+	}
 
-		downloadStatusResponse = DownloadResultResponse{
-			DownloadId:       downloadRecord.DownloadId.String(),
-			StartAt:          downloadRecord.StartAt.ToTime(),
-			LastDownloadedAt: downloadRecord.LastDownloadedAt.ToTime(),
-			Failed:           downloadRecord.Failed,
-			Succeed:          downloadRecord.Succeed,
-			Done:             downloadRecord.Done,
-			Pending:          downloadRecord.Pending,
-			Total:            downloadRecord.Total,
-		}
-
-	} else {
-		downloadsTable := downloads.DownloadsTable{
-			Name:           checker.downloadsTableName,
-			DynamodbClient: dynamodbClient,
-		}
-
-		var downloadRecord *downloads.DownloadRecord
-
-		downloadRecord, err = downloadsTable.GetDownloadRecord(downloadId)
-
-		if err != nil {
-			logger.Error("faild to get download record!", zap.Error(err))
-			return
-		}
-
-		if downloadRecord == nil {
-			logger.Error("no download record found!", zap.String("downloadId", downloadId))
-			err = DownloadNotFound(downloadId)
-			return
-		}
-
-		downloadStatusResponse = DownloadResultResponse{
-			DownloadId:       downloadRecord.DownloadId.String(),
-			StartAt:          downloadRecord.StartAt.ToTime(),
-			LastDownloadedAt: downloadRecord.LastDownloadedAt.ToTime(),
-			Failed:           downloadRecord.Failed,
-			Succeed:          downloadRecord.Succeed,
-			Done:             downloadRecord.Done,
-			Pending:          downloadRecord.Pending,
-			Total:            downloadRecord.Total,
-		}
+	downloadStatusResponse = DownloadResultResponse{
+		DownloadId:       downloadRecord.DownloadId.String(),
+		StartAt:          downloadRecord.StartAt.ToTime(),
+		LastDownloadedAt: downloadRecord.LastDownloadedAt.ToTime(),
+		Failed:           downloadRecord.Failed,
+		Succeed:          downloadRecord.Succeed,
+		Done:             downloadRecord.Done,
+		Pending:          downloadRecord.Pending,
+		Total:            downloadRecord.Total,
 	}
 
 	responseBody, err := json.Marshal(downloadStatusResponse)

@@ -9,6 +9,7 @@ import (
 	"github.com/aws/aws-sdk-go/service/dynamodb"
 	"github.com/aws/aws-sdk-go/service/dynamodb/dynamodbattribute"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db"
+	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/zulu"
 )
 
 type SearchRecord struct {
@@ -50,13 +51,8 @@ type SearchId struct {
 
 func (id SearchId) String() string { return id.value }
 
-func NewSearchId(userId string, downloadStartedAt *db.ZuluDateTime, board string) SearchId {
-	var data string
-	if downloadStartedAt == nil {
-		data = userId + "#_#" + board
-	} else {
-		data = userId + "#" + downloadStartedAt.String() + "#" + board
-	}
+func NewSearchId(userId string, downloadStartedAt zulu.DateTime, board string) SearchId {
+	data := userId + "#" + downloadStartedAt.String() + "#" + board
 	hash := sha256.Sum256([]byte(data))
 	id := hex.EncodeToString(hash[:])
 	return SearchId{value: id}

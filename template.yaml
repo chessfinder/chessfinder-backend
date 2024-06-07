@@ -73,13 +73,6 @@ Resources:
         TheStackName: !Ref AWS::StackName
         ChessfinderLambdaRoleArn: !GetAtt Roles.Outputs.RoleForChessfinderLambdaArn
         NotificationQueueArn: !GetAtt Notifications.Outputs.NotificationQueueArn
-
-  FeatureFlags:
-    Type: AWS::Serverless::Application
-    Properties:
-      Location: .infrastructure/feature_flags.yaml
-      Parameters:
-        TheStackName: !Ref AWS::StackName
   
   Core:
     Type: AWS::Serverless::Application

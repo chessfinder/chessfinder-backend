@@ -17,7 +17,6 @@ import (
 	"github.com/aws/aws-sdk-go/service/sqs"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/api"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/archives"
-	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/downloads"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/parallel_downloads"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/logging"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/metrics"
@@ -33,7 +32,6 @@ type ArchiveDownloader struct {
 	chessDotComUrl                           string
 	awsConfig                                *aws.Config
 	archivesTableName                        string
-	downloadsTableName                       string
 	parallelDownloadsTableName               string
 	parallelDownloadsByUserResourceIndexName string
 	downloadGamesQueueUrl                    string
@@ -194,58 +192,31 @@ func (downloader ArchiveDownloader) fetchValidDownloadRecordId(
 	logger *zap.Logger,
 ) (downloadId *string, err error) {
 
-	if downloader.fasterDownloadParallelUnits == 0 {
-		logger.Info("checking for existing download record...")
-
-		downloadsTable := downloads.DownloadsTable{
-			Name:           downloader.downloadsTableName,
-			DynamodbClient: dynamodbClient,
-		}
-
-		if err != nil {
-			logger.Error("impossible to get the latest download record!", zap.Error(err))
-			return
-		}
-
-		var maybeExistingDownloadRecord *downloads.DownloadRecord
-		maybeExistingDownloadRecord, err = downloadsTable.GetDownloadRecord(downloads.NewDownloadId(userResource).String())
-		if err != nil {
-			logger.Error("impossible to get the download record!", zap.Error(err))
-			return
-		}
-		if maybeExistingDownloadRecord == nil {
-			return
-		}
-		existingDownloadRecordId := maybeExistingDownloadRecord.DownloadId.String()
-		downloadId = &existingDownloadRecordId
-	} else {
-		logger.Info("checking for still valid parallel download record...")
-		parallelDownloadsTable := parallel_downloads.DownloadsByUserResourceIndex{
-			TableName:      downloader.parallelDownloadsTableName,
-			IndexName:      downloader.parallelDownloadsByUserResourceIndexName,
-			DynamodbClient: dynamodbClient,
-		}
-
-		var maybeExistingDownloadRecord *parallel_downloads.DownloadSummaryRecord
-		maybeExistingDownloadRecord, err = parallelDownloadsTable.LatestDownloadSummary(userResource)
-		if err != nil {
-			logger.Error("impossible to get the latest download record!", zap.Error(err))
-			return
-		}
-		if maybeExistingDownloadRecord == nil {
-			return
-		}
-		existingDownloadRecordId := maybeExistingDownloadRecord.DownloadId.String()
-		logger.Info("found existing download record", zap.String("downloadId", existingDownloadRecordId))
-		now := time.Now()
-		existingDownloadRecordIsValidStill := maybeExistingDownloadRecord.StartAt.ToTime().Add(downloader.downloadInfoExpiresIn)
-		if existingDownloadRecordIsValidStill.Before(now) {
-			logger.Info("existing download record is not valid anymore", zap.Time("validTill", existingDownloadRecordIsValidStill), zap.Time("now", now))
-			return
-		}
-		downloadId = &existingDownloadRecordId
-
+	logger.Info("checking for a valid parallel download record...")
+	parallelDownloadsTable := parallel_downloads.DownloadsByUserResourceIndex{
+		TableName:      downloader.parallelDownloadsTableName,
+		IndexName:      downloader.parallelDownloadsByUserResourceIndexName,
+		DynamodbClient: dynamodbClient,
 	}
+
+	var maybeExistingDownloadRecord *parallel_downloads.DownloadSummaryRecord
+	maybeExistingDownloadRecord, err = parallelDownloadsTable.LatestDownloadSummary(userResource)
+	if err != nil {
+		logger.Error("impossible to get the latest download record!", zap.Error(err))
+		return
+	}
+	if maybeExistingDownloadRecord == nil {
+		return
+	}
+	existingDownloadRecordId := maybeExistingDownloadRecord.DownloadId.String()
+	logger.Info("found existing download record", zap.String("downloadId", existingDownloadRecordId))
+	now := time.Now()
+	existingDownloadRecordIsValidStill := maybeExistingDownloadRecord.StartAt.ToTime().Add(downloader.downloadInfoExpiresIn)
+	if existingDownloadRecordIsValidStill.Before(now) {
+		logger.Info("existing download record is not valid anymore", zap.Time("validTill", existingDownloadRecordIsValidStill), zap.Time("now", now))
+		return
+	}
+	downloadId = &existingDownloadRecordId
 	return
 }
 
@@ -261,39 +232,19 @@ func (downloader ArchiveDownloader) persistDownloadRecord(
 	logger.Info("persisting download record")
 
 	archives := append(missingArchives, partaillyDownloadedArchives...)
-	if downloader.fasterDownloadParallelUnits == 0 {
-		downloadsTable := downloads.DownloadsTable{
-			Name:           downloader.downloadsTableName,
-			DynamodbClient: dynamodbClient,
-		}
-		downloadRecordId := downloads.NewDownloadId(userResource)
-		total := len(archives)
-		downloadRecord := downloads.NewDownloadRecord(downloadRecordId, total, now, downloader.downloadInfoExpiresIn)
+	parallelDownloadsTable := parallel_downloads.DownloadsTable{
+		Name:           downloader.parallelDownloadsTableName,
+		DynamodbClient: dynamodbClient,
+	}
 
-		err = downloadsTable.PutDownloadRecord(downloadRecord)
-
-		if err != nil {
-			logger.Error("impossible to persist the download record!", zap.Error(err))
-			return
-		}
-
-		downloadId = downloadRecordId.String()
-	} else {
-
-		parallelDownloadsTable := parallel_downloads.DownloadsTable{
-			Name:           downloader.parallelDownloadsTableName,
-			DynamodbClient: dynamodbClient,
-		}
-
-		archiveMonths := make([]string, len(archives))
-		for i, archive := range archives {
-			archiveMonths[i] = archive.ArchiveMonth
-		}
-		downloadId, err = parallelDownloadsTable.InitiateDownloadRecord(userResource, now, archiveMonths)
-		if err != nil {
-			logger.Error("impossible to initiate the download record!", zap.Error(err))
-			return
-		}
+	archiveMonths := make([]string, len(archives))
+	for i, archive := range archives {
+		archiveMonths[i] = archive.ArchiveMonth
+	}
+	downloadId, err = parallelDownloadsTable.InitiateDownloadRecord(userResource, now, archiveMonths)
+	if err != nil {
+		logger.Error("impossible to initiate the download record!", zap.Error(err))
+		return
 	}
 
 	return

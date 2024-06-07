@@ -10,7 +10,6 @@ import (
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/zulu"
 )
 
-const FasterDownloadIdPrefix = "FASTER"
 const DownloadSummarySortKey = "summary"
 
 type DownloadSummaryRecord struct {
@@ -42,7 +41,7 @@ func (id DownloadId) String() string { return id.value }
 func NewDownloadId(userResource string, downloadStartedAt zulu.DateTime) DownloadId {
 	rawDownloadId := userResource + "#" + downloadStartedAt.String()
 	hash := sha256.Sum256([]byte(rawDownloadId))
-	id := FasterDownloadIdPrefix + "-" + hex.EncodeToString(hash[:])
+	id := hex.EncodeToString(hash[:])
 	return DownloadId{value: id}
 }
 
