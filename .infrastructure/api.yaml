@@ -225,6 +225,8 @@ Resources:
         Variables:
           CHESSFINDER_VALIDATION_CORE_FUNCTION_NAME: !Ref ChessfinderValidationCoreFunctionName
           ARCHIVES_TABLE_NAME: !Ref ArchivesTableName
+          PARALLEL_DOWNLOADS_TABLE_NAME: !Ref ParallelDownloadsTableName
+          PARALLEL_DOWNLOADS_BY_USER_RESOURCE_INDEX_NAME: !Ref ParallelDownloadsByUserResourceIndexName
           SEARCHES_TABLE_NAME: !Ref SearchesTableName
           SEARCH_BOARD_QUEUE_URL: !Ref SearchBoardQueueUrl
           SEARCH_INFO_EXPIRES_IN_SECONDS: !Ref SearchInfoExpiresInSeconds
