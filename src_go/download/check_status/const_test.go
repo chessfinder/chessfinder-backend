@@ -15,7 +15,6 @@ var awsConfig = aws.Config{
 
 var statusChecker = DownloadStatusChecker{
 	awsConfig:                  &awsConfig,
-	downloadsTableName:         "chessfinder_dynamodb-downloads",
 	parallelDownloadsTableName: "chessfinder_dynamodb-parallelDownloads",
 }
 

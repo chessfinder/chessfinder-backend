@@ -25,7 +25,6 @@ import (
 )
 
 type GameDownloader struct {
-	downloadsTableName         string
 	parallelDownloadsTableName string
 	archivesTableName          string
 	gamesTableName             string

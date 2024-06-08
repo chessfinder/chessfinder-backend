@@ -10,10 +10,6 @@ import (
 )
 
 func main() {
-	downloadsTableName, downloadsTableNameExists := os.LookupEnv("DOWNLOADS_TABLE_NAME")
-	if !downloadsTableNameExists {
-		panic(errors.New("DOWNLOADS_TABLE_NAME is missing"))
-	}
 
 	parallelDownloadsTableName, parallelDownloadsTableNameExists := os.LookupEnv("PARALLEL_DOWNLOADS_TABLE_NAME")
 	if !parallelDownloadsTableNameExists {
@@ -26,7 +22,6 @@ func main() {
 	}
 
 	checker := DownloadStatusChecker{
-		downloadsTableName:         downloadsTableName,
 		parallelDownloadsTableName: parallelDownloadsTableName,
 		awsConfig: &aws.Config{
 			Region: &awsRegion,

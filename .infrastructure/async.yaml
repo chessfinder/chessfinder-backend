@@ -20,10 +20,6 @@ Parameters:
   ChessfinderSearchCoreFunctionName:
     Type: String
     Description: Lambda function for searching
-  
-  DownloadsTableName:
-    Type: String
-    Description: DynamoDB table for downloads
 
   ParallelDownloadsTableName:
     Type: String
@@ -82,7 +78,6 @@ Resources:
       Environment:
         Variables:
           THE_STACK_NAME: !Ref TheStackName
-          DOWNLOADS_TABLE_NAME: !Ref DownloadsTableName
           PARALLEL_DOWNLOADS_TABLE_NAME: !Ref ParallelDownloadsTableName
           PARALLEL_DOWNLOADS_BY_USER_RESOURCE_INDEX_NAME: !Ref ParallelDownloadsByUserResourceIndexName
           ARCHIVES_TABLE_NAME: !Ref ArchivesTableName

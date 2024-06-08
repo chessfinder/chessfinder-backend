@@ -33,9 +33,6 @@ Parameters:
   SearchBoardQueueUrl:
     Type: String
 
-  DownloadsTableName:
-    Type: String
-
   ArchivesTableName:
     Type: String
   
@@ -116,7 +113,6 @@ Resources:
       Handler: bootstrap
       Environment:
         Variables:
-          DOWNLOADS_TABLE_NAME: !Ref DownloadsTableName
           PARALLEL_DOWNLOADS_TABLE_NAME: !Ref ParallelDownloadsTableName
       Role: !Ref ChessfinderLambdaRoleArn
       LoggingConfig:
@@ -157,7 +153,6 @@ Resources:
           PARALLEL_DOWNLOADS_TABLE_NAME: !Ref ParallelDownloadsTableName
           PARALLEL_DOWNLOADS_BY_USER_RESOURCE_INDEX_NAME: !Ref ParallelDownloadsByUserResourceIndexName
           CHESS_DOT_COM_URL: !Ref ChessDotComUrl
-          DOWNLOADS_TABLE_NAME: !Ref DownloadsTableName
           ARCHIVES_TABLE_NAME: !Ref ArchivesTableName
           DOWNLOAD_INFO_EXPIRES_IN_SECONDS: !Ref DownloadInfoExpiresInSeconds
           NOTIFICATION_TOPIC_ARN: !Ref NotificationTopicArn
@@ -230,7 +225,6 @@ Resources:
         Variables:
           CHESSFINDER_VALIDATION_CORE_FUNCTION_NAME: !Ref ChessfinderValidationCoreFunctionName
           ARCHIVES_TABLE_NAME: !Ref ArchivesTableName
-          DOWNLOADS_TABLE_NAME: !Ref DownloadsTableName
           SEARCHES_TABLE_NAME: !Ref SearchesTableName
           SEARCH_BOARD_QUEUE_URL: !Ref SearchBoardQueueUrl
           SEARCH_INFO_EXPIRES_IN_SECONDS: !Ref SearchInfoExpiresInSeconds

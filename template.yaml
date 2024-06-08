@@ -98,7 +98,6 @@ Resources:
         ChessfinderSearchCoreFunctionName: !GetAtt Core.Outputs.ChessfinderSearchCoreFunctionName
         DownloadGamesQueueArn: !GetAtt SQS.Outputs.DownloadGamesQueueArn
         SearchBoardQueueArn: !GetAtt SQS.Outputs.SearchBoardQueueArn
-        DownloadsTableName: !GetAtt DynamoDB.Outputs.DownloadsTableName
         ParallelDownloadsTableName: !GetAtt DynamoDB.Outputs.ParallelDownloadsTableName
         ParallelDownloadsByUserResourceIndexName: !GetAtt DynamoDB.Outputs.ParallelDownloadsByUserResourceIndexName
         ArchivesTableName: !GetAtt DynamoDB.Outputs.ArchivesTableName
@@ -125,7 +124,6 @@ Resources:
         ChessfinderValidationCoreFunctionName: !GetAtt Core.Outputs.ChessfinderValidationCoreFunctionName
         DownloadGamesQueueUrl: !GetAtt SQS.Outputs.DownloadGamesQueueUrl
         SearchBoardQueueUrl: !GetAtt SQS.Outputs.SearchBoardQueueUrl
-        DownloadsTableName: !GetAtt DynamoDB.Outputs.DownloadsTableName
         ParallelDownloadsTableName: !GetAtt DynamoDB.Outputs.ParallelDownloadsTableName
         ParallelDownloadsByUserResourceIndexName: !GetAtt DynamoDB.Outputs.ParallelDownloadsByUserResourceIndexName
         ArchivesTableName: !GetAtt DynamoDB.Outputs.ArchivesTableName

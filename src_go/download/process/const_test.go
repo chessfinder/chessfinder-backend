@@ -26,7 +26,6 @@ const chessDotComUrl = "http://0.0.0.0:18443"
 
 var downloader = GameDownloader{
 	notificationTopicArn:       "arn:aws:sns:us-east-1:000000000000:chessfinder_notification-Notifications.fifo",
-	downloadsTableName:         "chessfinder_dynamodb-downloads",
 	parallelDownloadsTableName: "chessfinder_dynamodb-parallelDownloads",
 	archivesTableName:          "chessfinder_dynamodb-archivesV2",
 	gamesTableName:             "chessfinder_dynamodb-gamesV2",

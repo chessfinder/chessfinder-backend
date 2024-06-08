@@ -16,11 +16,6 @@ func main() {
 		panic(errors.New("NOTIFICATION_TOPIC_ARN is missing"))
 	}
 
-	downloadsTableName, downloadsTableNameExists := os.LookupEnv("DOWNLOADS_TABLE_NAME")
-	if !downloadsTableNameExists {
-		panic(errors.New("DOWNLOADS_TABLE_NAME is missing"))
-	}
-
 	parallelDownloadsTableName, parallelDownloadsTableNameExists := os.LookupEnv("PARALLEL_DOWNLOADS_TABLE_NAME")
 	if !parallelDownloadsTableNameExists {
 		panic(errors.New("PARALLEL_DOWNLOADS_TABLE_NAME is missing"))
@@ -57,7 +52,6 @@ func main() {
 	}
 
 	downloader := GameDownloader{
-		downloadsTableName:         downloadsTableName,
 		parallelDownloadsTableName: parallelDownloadsTableName,
 		archivesTableName:          archivesTableName,
 		gamesTableName:             gamesTableName,

@@ -15,7 +15,6 @@ import (
 
 type DownloadStatusChecker struct {
 	awsConfig                  *aws.Config
-	downloadsTableName         string
 	parallelDownloadsTableName string
 }
 
