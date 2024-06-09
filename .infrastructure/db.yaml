@@ -81,9 +81,7 @@ Resources:
         - AttributeName: search_id
           KeyType: HASH
       BillingMode: PAY_PER_REQUEST
-      TimeToLiveSpecification:
-        AttributeName: expires_at
-        Enabled: true
+
 
 Outputs:
   ParallelDownloadsTableName:

@@ -84,7 +84,7 @@ func Test_SearchRegistrar_should_emit_SearchBoardCommand_if_there_are_cached_arc
 	downloadStartedAsZulu := zulu.DateTimeFromTime(dowloadStartedAt)
 	otherBoard := "????R?r?/?????kR?/????Q???/????????/????????/????????/????????/????????"
 	otherSearchId := searches.NewSearchId(userResource, downloadStartedAsZulu, otherBoard)
-	otherSearch := searches.NewSearchRecord(otherSearchId, startOfTest, 10, username, otherBoard, 24*time.Hour)
+	otherSearch := searches.NewSearchRecord(otherSearchId, startOfTest, 10, username, otherBoard)
 
 	err = searchesTable.PutSearchRecord(otherSearch)
 	assert.NoError(t, err)
@@ -153,9 +153,6 @@ func Test_SearchRegistrar_should_emit_SearchBoardCommand_if_there_are_cached_arc
 	assert.True(t, startOfTest.Before(actualSearchRecord.LastExaminedAt.ToTime()))
 	assert.True(t, startOfCheck.After(actualSearchRecord.LastExaminedAt.ToTime()))
 
-	assert.True(t, startOfTest.Add(registrar.searchInfoExpiresIn-time.Second).Before(time.Time(actualSearchRecord.ExpiresAt)))
-	assert.True(t, startOfCheck.Add(registrar.searchInfoExpiresIn+time.Second).After(time.Time(actualSearchRecord.ExpiresAt)))
-
 	lastCommand, err := queue.GetLastNCommands(sqsClient, registrar.searchBoardQueueUrl, 1)
 	assert.NoError(t, err)
 
@@ -191,7 +188,7 @@ func Test_SearchRegistrar_should_not_emit_SearchBoardCommand_for_an_existing_use
 	downloadStartedAsZulu := zulu.DateTimeFromTime(dowloadStartedAt)
 	board := "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????"
 	existingSearchId := searches.NewSearchId(userResource, downloadStartedAsZulu, board)
-	existingSearch := searches.NewSearchRecord(existingSearchId, startOfTest, 10, username, board, 24*time.Hour)
+	existingSearch := searches.NewSearchRecord(existingSearchId, startOfTest, 10, username, board)
 
 	err = searchesTable.PutSearchRecord(existingSearch)
 	assert.NoError(t, err)
@@ -259,7 +256,6 @@ func Test_SearchRegistrar_should_not_emit_SearchBoardCommand_for_an_existing_use
 	assert.Equal(t, existingSearch.Username, actualSearchRecord.Username)
 	assert.Equal(t, existingSearch.Board, actualSearchRecord.Board)
 	assert.ElementsMatch(t, existingSearch.Matched, actualSearchRecord.Matched)
-	assert.Equal(t, time.Time(existingSearch.ExpiresAt).Unix(), time.Time(actualSearchRecord.ExpiresAt).Unix())
 
 	lastCommand, err := queue.GetLastNCommands(sqsClient, registrar.searchBoardQueueUrl, 1)
 	assert.NoError(t, err)

@@ -13,7 +13,6 @@ import (
 	"github.com/aws/aws-sdk-go/aws"
 	"github.com/aws/aws-sdk-go/aws/session"
 	"github.com/aws/aws-sdk-go/service/dynamodb"
-	"github.com/aws/aws-sdk-go/service/dynamodb/dynamodbattribute"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/games"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/searches"
@@ -113,7 +112,6 @@ func Test_when_there_is_a_registered_search_BoardFinder_should_look_through_all_
 		Total:          total,
 		Matched:        []string{},
 		Status:         searches.InProgress,
-		ExpiresAt:      dynamodbattribute.UnixTime(startOfTest.Add(24 * time.Hour)),
 	}
 
 	err = searches.SearchesTable{
@@ -156,8 +154,6 @@ func Test_when_there_is_a_registered_search_BoardFinder_should_look_through_all_
 	assert.Equal(t, searches.SearchedAll, actualSearchRecord.Status)
 	assert.True(t, startOfChecking.After(actualSearchRecord.LastExaminedAt.ToTime()))
 	assert.True(t, startOfTest.Before(actualSearchRecord.LastExaminedAt.ToTime()))
-	assert.True(t, startOfTest.Add(finder.searchInfoExpiresIn-time.Second).Before(time.Time(actualSearchRecord.ExpiresAt)))
-	assert.True(t, startOfChecking.Add(finder.searchInfoExpiresIn+time.Second).After(time.Time(actualSearchRecord.ExpiresAt)))
 
 	assert.ElementsMatch(t, []string{"https://www.chess.com/game/live/63025767719"}, actualSearchRecord.Matched)
 }
@@ -201,7 +197,6 @@ func Test_BoardFinder_should_look_through_all_games_in_parallel(t *testing.T) {
 		Total:          total,
 		Matched:        []string{},
 		Status:         searches.InProgress,
-		ExpiresAt:      dynamodbattribute.UnixTime(startOfTest.Add(24 * time.Hour)),
 	}
 
 	err = searches.SearchesTable{
@@ -244,8 +239,6 @@ func Test_BoardFinder_should_look_through_all_games_in_parallel(t *testing.T) {
 	assert.Equal(t, searches.SearchedAll, actualSearchRecord.Status)
 	assert.True(t, startOfChecking.After(actualSearchRecord.LastExaminedAt.ToTime()))
 	assert.True(t, startOfTest.Before(actualSearchRecord.LastExaminedAt.ToTime()))
-	assert.True(t, startOfTest.Add(finder.searchInfoExpiresIn-time.Second).Before(time.Time(actualSearchRecord.ExpiresAt)))
-	assert.True(t, startOfChecking.Add(finder.searchInfoExpiresIn+time.Second).After(time.Time(actualSearchRecord.ExpiresAt)))
 
 	assert.ElementsMatch(t, []string{"https://www.chess.com/game/live/63025767719"}, actualSearchRecord.Matched)
 }
@@ -325,7 +318,6 @@ func Test_when_there_are_more_then_10_games_that_have_the_same_position_BoardFin
 		Total:          total,
 		Matched:        []string{},
 		Status:         searches.InProgress,
-		ExpiresAt:      dynamodbattribute.UnixTime(startOfTest.Add(24 * time.Hour)),
 	}
 
 	err = searches.SearchesTable{
@@ -367,8 +359,6 @@ func Test_when_there_are_more_then_10_games_that_have_the_same_position_BoardFin
 	assert.Equal(t, searches.SearchedPartially, actualSearchRecord.Status)
 	assert.True(t, startOfChecking.After(actualSearchRecord.LastExaminedAt.ToTime()))
 	assert.True(t, startOfTest.Before(actualSearchRecord.LastExaminedAt.ToTime()))
-	assert.True(t, startOfTest.Add(finder.searchInfoExpiresIn-time.Second).Before(time.Time(actualSearchRecord.ExpiresAt)))
-	assert.True(t, startOfChecking.Add(finder.searchInfoExpiresIn+time.Second).After(time.Time(actualSearchRecord.ExpiresAt)))
 
 	expectedMatchedGames := []string{
 		"https://www.chess.com/game/live/52659611873",
@@ -425,7 +415,6 @@ func Test_when_there_are_more_then_10_games_that_have_the_same_position_BoardFin
 		Total:          total,
 		Matched:        []string{},
 		Status:         searches.InProgress,
-		ExpiresAt:      dynamodbattribute.UnixTime(startOfTest.Add(24 * time.Hour)),
 	}
 
 	err = searches.SearchesTable{
@@ -467,8 +456,6 @@ func Test_when_there_are_more_then_10_games_that_have_the_same_position_BoardFin
 	assert.Equal(t, searches.SearchedPartially, actualSearchRecord.Status)
 	assert.True(t, startOfChecking.After(actualSearchRecord.LastExaminedAt.ToTime()))
 	assert.True(t, startOfTest.Before(actualSearchRecord.LastExaminedAt.ToTime()))
-	assert.True(t, startOfTest.Add(finder.searchInfoExpiresIn-time.Second).Before(time.Time(actualSearchRecord.ExpiresAt)))
-	assert.True(t, startOfChecking.Add(finder.searchInfoExpiresIn+time.Second).After(time.Time(actualSearchRecord.ExpiresAt)))
 
 	assert.Less(t, len(actualSearchRecord.Matched), repeatingGamesAmount)
 }

@@ -7,22 +7,20 @@ import (
 
 	"github.com/aws/aws-sdk-go/aws"
 	"github.com/aws/aws-sdk-go/service/dynamodb"
-	"github.com/aws/aws-sdk-go/service/dynamodb/dynamodbattribute"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/zulu"
 )
 
 type SearchRecord struct {
-	SearchId       SearchId                   `dynamodbav:"search_id"`
-	Username       string                     `dynamodbav:"username"`
-	Board          string                     `dynamodbav:"board"`
-	StartAt        db.ZuluDateTime            `dynamodbav:"start_at"`
-	LastExaminedAt db.ZuluDateTime            `dynamodbav:"last_examined_at"`
-	Examined       int                        `dynamodbav:"examined"`
-	Total          int                        `dynamodbav:"total"`
-	Matched        []string                   `dynamodbav:"matched,stringset"`
-	Status         SearchStatus               `dynamodbav:"status"`
-	ExpiresAt      dynamodbattribute.UnixTime `dynamodbav:"expires_at"`
+	SearchId       SearchId        `dynamodbav:"search_id"`
+	Username       string          `dynamodbav:"username"`
+	Board          string          `dynamodbav:"board"`
+	StartAt        db.ZuluDateTime `dynamodbav:"start_at"`
+	LastExaminedAt db.ZuluDateTime `dynamodbav:"last_examined_at"`
+	Examined       int             `dynamodbav:"examined"`
+	Total          int             `dynamodbav:"total"`
+	Matched        []string        `dynamodbav:"matched,stringset"`
+	Status         SearchStatus    `dynamodbav:"status"`
 }
 
 type SearchStatus string
@@ -33,8 +31,7 @@ const (
 	SearchedPartially SearchStatus = "SEARCHED_PARTIALLY"
 )
 
-func NewSearchRecord(searchId SearchId, startAt time.Time, downlaodedGames int, username string, board string, expiresIn time.Duration) SearchRecord {
-	expiresAt := startAt.Add(expiresIn)
+func NewSearchRecord(searchId SearchId, startAt time.Time, downlaodedGames int, username string, board string) SearchRecord {
 	return SearchRecord{
 		SearchId:       searchId,
 		Username:       username,
@@ -45,7 +42,6 @@ func NewSearchRecord(searchId SearchId, startAt time.Time, downlaodedGames int, 
 		Total:          downlaodedGames,
 		Matched:        []string{},
 		Status:         InProgress,
-		ExpiresAt:      dynamodbattribute.UnixTime(expiresAt),
 	}
 }
 

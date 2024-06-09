@@ -136,7 +136,7 @@ func (registrar *SearchRegistrar) RegisterSearchRequest(event *events.APIGateway
 	searchId := searches.NewSearchId(userResource, zulu.DateTimeFromTime(exisitngDownloadStartedAt.ToTime()), searchRequest.Board)
 
 	logger = logger.With(zap.String("searchId", searchId.String()))
-	logger.Info("looking for exisitng for search record")
+	logger.Info("looking for exisitnig search record")
 
 	exisitngSearch, err := searchesTable.GetSearchRecord(searchId.String())
 	if err != nil {
@@ -184,10 +184,9 @@ func (registrar *SearchRegistrar) RegisterSearchRequest(event *events.APIGateway
 		return
 	}
 
-	logger = logger.With(zap.String("searchResultId", searchId.String()))
 	now := time.Now()
 
-	searchResult := searches.NewSearchRecord(searchId, now, downloadedGames, searchRequest.Username, searchRequest.Board, registrar.searchInfoExpiresIn)
+	searchResult := searches.NewSearchRecord(searchId, now, downloadedGames, searchRequest.Username, searchRequest.Board)
 
 	logger.Info("putting search result")
 	err = searchesTable.PutSearchRecord(searchResult)

@@ -30,7 +30,6 @@ func Test_SearchTable_should_persist_search_record_into_the_table(t *testing.T) 
 	matchedGame1 := uuid.New().String()
 	matchedGame2 := uuid.New().String()
 	matched := []string{matchedGame1, matchedGame2}
-	expiresAt := time.Date(2023, time.September, 6, 19, 45, 17, 0, time.UTC)
 	search := SearchRecord{
 		SearchId:       seachId,
 		Username:       username,
@@ -41,7 +40,6 @@ func Test_SearchTable_should_persist_search_record_into_the_table(t *testing.T) 
 		Status:         status,
 		Total:          total,
 		Matched:        matched,
-		ExpiresAt:      dynamodbattribute.UnixTime(expiresAt),
 	}
 
 	err = searchesTable.PutSearchRecord(search)
@@ -72,7 +70,6 @@ func Test_SearchTable_should_persist_search_record_into_the_table(t *testing.T) 
 	assert.Equal(t, expectedSearch.Total, actualSearch.Total)
 	assert.ElementsMatch(t, expectedSearch.Matched, actualSearch.Matched)
 	assert.Equal(t, expectedSearch.Status, actualSearch.Status)
-	assert.Equal(t, time.Time(expectedSearch.ExpiresAt).UTC(), time.Time(actualSearch.ExpiresAt).UTC())
 }
 
 func Test_SearchTable_should_get_search_record_from_the_table(t *testing.T) {
@@ -92,7 +89,6 @@ func Test_SearchTable_should_get_search_record_from_the_table(t *testing.T) {
 	matchedGame1 := uuid.New().String()
 	matchedGame2 := uuid.New().String()
 	matched := []string{matchedGame1, matchedGame2}
-	expiresAt := time.Date(2023, time.September, 6, 19, 45, 17, 0, time.UTC)
 
 	search := SearchRecord{
 		SearchId:       seachId,
@@ -104,7 +100,6 @@ func Test_SearchTable_should_get_search_record_from_the_table(t *testing.T) {
 		Status:         status,
 		Total:          total,
 		Matched:        matched,
-		ExpiresAt:      dynamodbattribute.UnixTime(expiresAt),
 	}
 
 	actualMarshalledItems, err := dynamodbattribute.MarshalMap(search)
@@ -128,7 +123,6 @@ func Test_SearchTable_should_get_search_record_from_the_table(t *testing.T) {
 	assert.Equal(t, expectedSearch.Total, actualSearch.Total)
 	assert.ElementsMatch(t, expectedSearch.Matched, actualSearch.Matched)
 	assert.Equal(t, expectedSearch.Status, actualSearch.Status)
-	assert.Equal(t, time.Time(expectedSearch.ExpiresAt).UTC(), time.Time(actualSearch.ExpiresAt).UTC())
 }
 
 func Test_SearchTable_should_return_nil_if_the_search_is_missing_from_the_table(t *testing.T) {
@@ -159,7 +153,6 @@ func Test_SearchTable_should_update_the_search_record_matchings_in_the_table(t *
 	matchedGame1 := uuid.New().String()
 	matchedGame2 := uuid.New().String()
 	matched := []string{matchedGame1, matchedGame2}
-	expiresAt := time.Date(2023, time.September, 6, 19, 45, 17, 321000000, time.UTC)
 	search := SearchRecord{
 		SearchId:       seachId,
 		StartAt:        startAt,
@@ -170,7 +163,6 @@ func Test_SearchTable_should_update_the_search_record_matchings_in_the_table(t *
 		Status:         status,
 		Total:          total,
 		Matched:        matched,
-		ExpiresAt:      dynamodbattribute.UnixTime(expiresAt),
 	}
 
 	actualMarshalledItems, err := dynamodbattribute.MarshalMap(search)
@@ -187,7 +179,6 @@ func Test_SearchTable_should_update_the_search_record_matchings_in_the_table(t *
 	newMatchedGame1 := uuid.New().String()
 	newMatchedGame2 := uuid.New().String()
 	newMatched := []string{newMatchedGame1, newMatchedGame2}
-	newExpiresAt := time.Date(2023, time.September, 7, 19, 45, 17, 0, time.UTC)
 
 	err = searchesTable.UpdateMatchings(seachId.String(), newExamined, newMatched, newLastExaminedAt, expiresIn)
 	assert.NoError(t, err)
@@ -198,7 +189,6 @@ func Test_SearchTable_should_update_the_search_record_matchings_in_the_table(t *
 	assert.Equal(t, newExamined, actualSearch.Examined)
 	assert.Equal(t, newLastExaminedAt, actualSearch.LastExaminedAt)
 	assert.ElementsMatch(t, newMatched, actualSearch.Matched)
-	assert.Equal(t, time.Time(newExpiresAt).UTC(), time.Time(actualSearch.ExpiresAt).UTC())
 
 }
 
@@ -219,7 +209,6 @@ func Test_SearchTable_should_update_the_search_record_status_in_the_table(t *tes
 	matchedGame1 := uuid.New().String()
 	matchedGame2 := uuid.New().String()
 	matched := []string{matchedGame1, matchedGame2}
-	expiresAt := time.Date(2023, time.September, 6, 19, 45, 17, 0, time.UTC)
 	search := SearchRecord{
 		SearchId:       seachId,
 		Username:       username,
@@ -230,7 +219,6 @@ func Test_SearchTable_should_update_the_search_record_status_in_the_table(t *tes
 		Status:         status,
 		Total:          total,
 		Matched:        matched,
-		ExpiresAt:      dynamodbattribute.UnixTime(expiresAt),
 	}
 
 	actualMarshalledItems, err := dynamodbattribute.MarshalMap(search)
