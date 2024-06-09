@@ -16,10 +16,11 @@ import (
 
 func Test_SearchRecord_should_be_stored_in_correct_form(t *testing.T) {
 
-	userId := uuid.New().String()
+	username := uuid.New().String()
+	userResource := uuid.New().String()
 	downloadStartedAt := zulu.DateTimeFromTime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	board := uuid.New().String()
-	searchId := NewSearchId(userId, downloadStartedAt, board)
+	searchId := NewSearchId(userResource, downloadStartedAt, board)
 
 	startAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	lastExaminedAt := db.Zuludatetime(time.Date(2023, time.September, 5, 19, 45, 17, 321000000, time.UTC))
@@ -32,6 +33,8 @@ func Test_SearchRecord_should_be_stored_in_correct_form(t *testing.T) {
 	expiresAt := time.Date(2023, time.September, 6, 19, 45, 17, 0, time.UTC)
 	search := SearchRecord{
 		SearchId:       searchId,
+		Username:       username,
+		Board:          board,
 		StartAt:        startAt,
 		LastExaminedAt: lastExaminedAt,
 		Examined:       examined,
@@ -50,6 +53,12 @@ func Test_SearchRecord_should_be_stored_in_correct_form(t *testing.T) {
 		},
 		"start_at": {
 			S: aws.String("2023-10-01T11:30:17.123Z"),
+		},
+		"username": {
+			S: aws.String(username),
+		},
+		"board": {
+			S: aws.String(board),
 		},
 		"last_examined_at": {
 			S: aws.String("2023-09-05T19:45:17.321Z"),
@@ -112,10 +121,11 @@ func Test_SearchRecord_should_be_stored_in_correct_form(t *testing.T) {
 
 func Test_SearchRecord_should_be_stored_in_correct_form_even_if_matched_field_is_empty_slice(t *testing.T) {
 
-	userId := uuid.New().String()
+	username := uuid.New().String()
+	userResource := uuid.New().String()
 	downloadStartedAt := zulu.DateTimeFromTime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	board := uuid.New().String()
-	searchId := NewSearchId(userId, downloadStartedAt, board)
+	searchId := NewSearchId(userResource, downloadStartedAt, board)
 
 	startAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	lastExaminedAt := db.Zuludatetime(time.Date(2023, time.September, 5, 19, 45, 17, 321000000, time.UTC))
@@ -126,6 +136,8 @@ func Test_SearchRecord_should_be_stored_in_correct_form_even_if_matched_field_is
 
 	search := SearchRecord{
 		SearchId:       searchId,
+		Username:       username,
+		Board:          board,
 		StartAt:        startAt,
 		LastExaminedAt: lastExaminedAt,
 		Examined:       examined,
@@ -147,6 +159,12 @@ func Test_SearchRecord_should_be_stored_in_correct_form_even_if_matched_field_is
 		},
 		"last_examined_at": {
 			S: aws.String("2023-09-05T19:45:17.321Z"),
+		},
+		"username": {
+			S: aws.String(username),
+		},
+		"board": {
+			S: aws.String(board),
 		},
 		"examined": {
 			N: aws.String("456"),

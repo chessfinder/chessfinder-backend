@@ -15,10 +15,12 @@ import (
 
 func Test_SearchTable_should_persist_search_record_into_the_table(t *testing.T) {
 	var err error
-	userId := uuid.New().String()
+
+	username := uuid.New().String()
+	userResource := uuid.New().String()
 	downloadStartedAt := zulu.DateTimeFromTime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	board := uuid.New().String()
-	seachId := NewSearchId(userId, downloadStartedAt, board)
+	seachId := NewSearchId(userResource, downloadStartedAt, board)
 
 	startAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	lastExaminedAt := db.Zuludatetime(time.Date(2023, time.September, 5, 19, 45, 17, 321000000, time.UTC))
@@ -31,6 +33,8 @@ func Test_SearchTable_should_persist_search_record_into_the_table(t *testing.T) 
 	expiresAt := time.Date(2023, time.September, 6, 19, 45, 17, 0, time.UTC)
 	search := SearchRecord{
 		SearchId:       seachId,
+		Username:       username,
+		Board:          board,
 		StartAt:        startAt,
 		LastExaminedAt: lastExaminedAt,
 		Examined:       examined,
@@ -73,10 +77,12 @@ func Test_SearchTable_should_persist_search_record_into_the_table(t *testing.T) 
 
 func Test_SearchTable_should_get_search_record_from_the_table(t *testing.T) {
 	var err error
-	userId := uuid.New().String()
+
+	username := uuid.New().String()
+	userResource := uuid.New().String()
 	downloadStartedAt := zulu.DateTimeFromTime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	board := uuid.New().String()
-	seachId := NewSearchId(userId, downloadStartedAt, board)
+	seachId := NewSearchId(userResource, downloadStartedAt, board)
 
 	startAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	lastExaminedAt := db.Zuludatetime(time.Date(2023, time.September, 5, 19, 45, 17, 321000000, time.UTC))
@@ -90,6 +96,8 @@ func Test_SearchTable_should_get_search_record_from_the_table(t *testing.T) {
 
 	search := SearchRecord{
 		SearchId:       seachId,
+		Username:       username,
+		Board:          board,
 		StartAt:        startAt,
 		LastExaminedAt: lastExaminedAt,
 		Examined:       examined,
@@ -137,10 +145,11 @@ func Test_SearchTable_should_update_the_search_record_matchings_in_the_table(t *
 	var err error
 	expiresIn := 24 * time.Hour
 
-	userId := uuid.New().String()
+	username := uuid.New().String()
+	userResource := uuid.New().String()
 	downloadStartedAt := zulu.DateTimeFromTime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	board := uuid.New().String()
-	seachId := NewSearchId(userId, downloadStartedAt, board)
+	seachId := NewSearchId(userResource, downloadStartedAt, board)
 
 	startAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	lastExaminedAt := db.Zuludatetime(time.Date(2023, time.September, 5, 19, 45, 17, 321000000, time.UTC))
@@ -154,6 +163,8 @@ func Test_SearchTable_should_update_the_search_record_matchings_in_the_table(t *
 	search := SearchRecord{
 		SearchId:       seachId,
 		StartAt:        startAt,
+		Username:       username,
+		Board:          board,
 		LastExaminedAt: lastExaminedAt,
 		Examined:       examined,
 		Status:         status,
@@ -194,10 +205,11 @@ func Test_SearchTable_should_update_the_search_record_matchings_in_the_table(t *
 func Test_SearchTable_should_update_the_search_record_status_in_the_table(t *testing.T) {
 	var err error
 
-	userId := uuid.New().String()
+	username := uuid.New().String()
+	userResource := uuid.New().String()
 	downloadStartedAt := zulu.DateTimeFromTime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	board := uuid.New().String()
-	seachId := NewSearchId(userId, downloadStartedAt, board)
+	seachId := NewSearchId(userResource, downloadStartedAt, board)
 
 	startAt := db.Zuludatetime(time.Date(2023, time.October, 1, 11, 30, 17, 123000000, time.UTC))
 	lastExaminedAt := db.Zuludatetime(time.Date(2023, time.September, 5, 19, 45, 17, 321000000, time.UTC))
@@ -210,6 +222,8 @@ func Test_SearchTable_should_update_the_search_record_status_in_the_table(t *tes
 	expiresAt := time.Date(2023, time.September, 6, 19, 45, 17, 0, time.UTC)
 	search := SearchRecord{
 		SearchId:       seachId,
+		Username:       username,
+		Board:          board,
 		StartAt:        startAt,
 		LastExaminedAt: lastExaminedAt,
 		Examined:       examined,

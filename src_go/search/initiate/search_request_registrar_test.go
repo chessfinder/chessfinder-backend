@@ -84,7 +84,7 @@ func Test_SearchRegistrar_should_emit_SearchBoardCommand_if_there_are_cached_arc
 	downloadStartedAsZulu := zulu.DateTimeFromTime(dowloadStartedAt)
 	otherBoard := "????R?r?/?????kR?/????Q???/????????/????????/????????/????????/????????"
 	otherSearchId := searches.NewSearchId(userResource, downloadStartedAsZulu, otherBoard)
-	otherSearch := searches.NewSearchRecord(otherSearchId, startOfTest, 10, 24*time.Hour)
+	otherSearch := searches.NewSearchRecord(otherSearchId, startOfTest, 10, username, otherBoard, 24*time.Hour)
 
 	err = searchesTable.PutSearchRecord(otherSearch)
 	assert.NoError(t, err)
@@ -191,7 +191,7 @@ func Test_SearchRegistrar_should_not_emit_SearchBoardCommand_for_an_existing_use
 	downloadStartedAsZulu := zulu.DateTimeFromTime(dowloadStartedAt)
 	board := "????R?r?/?????kq?/????Q???/????????/????????/????????/????????/????????"
 	existingSearchId := searches.NewSearchId(userResource, downloadStartedAsZulu, board)
-	existingSearch := searches.NewSearchRecord(existingSearchId, startOfTest, 10, 24*time.Hour)
+	existingSearch := searches.NewSearchRecord(existingSearchId, startOfTest, 10, username, board, 24*time.Hour)
 
 	err = searchesTable.PutSearchRecord(existingSearch)
 	assert.NoError(t, err)
@@ -256,6 +256,8 @@ func Test_SearchRegistrar_should_not_emit_SearchBoardCommand_for_an_existing_use
 	assert.Equal(t, existingSearch.Examined, actualSearchRecord.Examined)
 	assert.Equal(t, existingSearch.Status, actualSearchRecord.Status)
 	assert.Equal(t, existingSearch.Total, actualSearchRecord.Total)
+	assert.Equal(t, existingSearch.Username, actualSearchRecord.Username)
+	assert.Equal(t, existingSearch.Board, actualSearchRecord.Board)
 	assert.ElementsMatch(t, existingSearch.Matched, actualSearchRecord.Matched)
 	assert.Equal(t, time.Time(existingSearch.ExpiresAt).Unix(), time.Time(actualSearchRecord.ExpiresAt).Unix())
 

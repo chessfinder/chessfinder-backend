@@ -187,7 +187,7 @@ func (registrar *SearchRegistrar) RegisterSearchRequest(event *events.APIGateway
 	logger = logger.With(zap.String("searchResultId", searchId.String()))
 	now := time.Now()
 
-	searchResult := searches.NewSearchRecord(searchId, now, downloadedGames, registrar.searchInfoExpiresIn)
+	searchResult := searches.NewSearchRecord(searchId, now, downloadedGames, searchRequest.Username, searchRequest.Board, registrar.searchInfoExpiresIn)
 
 	logger.Info("putting search result")
 	err = searchesTable.PutSearchRecord(searchResult)

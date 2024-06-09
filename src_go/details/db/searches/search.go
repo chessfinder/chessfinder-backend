@@ -14,6 +14,8 @@ import (
 
 type SearchRecord struct {
 	SearchId       SearchId                   `dynamodbav:"search_id"`
+	Username       string                     `dynamodbav:"username"`
+	Board          string                     `dynamodbav:"board"`
 	StartAt        db.ZuluDateTime            `dynamodbav:"start_at"`
 	LastExaminedAt db.ZuluDateTime            `dynamodbav:"last_examined_at"`
 	Examined       int                        `dynamodbav:"examined"`
@@ -31,10 +33,12 @@ const (
 	SearchedPartially SearchStatus = "SEARCHED_PARTIALLY"
 )
 
-func NewSearchRecord(searchId SearchId, startAt time.Time, downlaodedGames int, expiresIn time.Duration) SearchRecord {
+func NewSearchRecord(searchId SearchId, startAt time.Time, downlaodedGames int, username string, board string, expiresIn time.Duration) SearchRecord {
 	expiresAt := startAt.Add(expiresIn)
 	return SearchRecord{
 		SearchId:       searchId,
+		Username:       username,
+		Board:          board,
 		StartAt:        db.Zuludatetime(startAt),
 		LastExaminedAt: db.Zuludatetime(startAt),
 		Examined:       0,
@@ -51,8 +55,8 @@ type SearchId struct {
 
 func (id SearchId) String() string { return id.value }
 
-func NewSearchId(userId string, downloadStartedAt zulu.DateTime, board string) SearchId {
-	data := userId + "#" + downloadStartedAt.String() + "#" + board
+func NewSearchId(userResource string, downloadStartedAt zulu.DateTime, board string) SearchId {
+	data := userResource + "#" + downloadStartedAt.String() + "#" + board
 	hash := sha256.Sum256([]byte(data))
 	id := hex.EncodeToString(hash[:])
 	return SearchId{value: id}
