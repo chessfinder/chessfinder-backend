@@ -1,7 +1,6 @@
 package games
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/aws/aws-sdk-go/aws"
@@ -42,7 +41,6 @@ func (table GamesTable) PutGameRecords(gameRecords []GameRecord) (err error) {
 		unprocessedWriteRequests := map[string][]*dynamodb.WriteRequest{
 			table.Name: batch,
 		}
-		round := 0
 
 		for len(unprocessedWriteRequests) > 0 {
 			var writeOutput *dynamodb.BatchWriteItemOutput
@@ -51,17 +49,10 @@ func (table GamesTable) PutGameRecords(gameRecords []GameRecord) (err error) {
 			})
 
 			if err != nil {
-				fmt.Println("Batch write error", err)
 				return
 			}
 
 			unprocessedWriteRequests = writeOutput.UnprocessedItems
-			if round > 0 {
-				if unprocessed, ok := unprocessedWriteRequests[table.Name]; ok {
-					fmt.Println("Batch write round", round, "unprocessed items", len(unprocessed))
-				}
-			}
-			round++
 			time.Sleep(time.Millisecond * db.BatchWriteRateInMillis)
 		}
 	}
