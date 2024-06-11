@@ -56,10 +56,12 @@ func (table GamesTable) PutGameRecords(gameRecords []GameRecord) (err error) {
 			}
 
 			unprocessedWriteRequests = writeOutput.UnprocessedItems
-			round++
 			if round > 0 {
-				fmt.Println("Batch write round", round, "unprocessed items", len(unprocessedWriteRequests))
+				if unprocessed, ok := unprocessedWriteRequests[table.Name]; ok {
+					fmt.Println("Batch write round", round, "unprocessed items", len(unprocessed))
+				}
 			}
+			round++
 			time.Sleep(time.Millisecond * db.BatchWriteRateInMillis)
 		}
 	}
