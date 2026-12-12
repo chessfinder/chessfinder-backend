@@ -4,8 +4,6 @@ github.com/aws/aws-sdk-go v1.50.28 h1:cXltYLw4dq10YPAwk8EGYJjeQlCky4tyxAllWmVQZ9
 github.com/aws/aws-sdk-go v1.50.28/go.mod h1:LF8svs817+Nz+DmiMQKTO3ubZ/6IaTpq3TjupRn3Eqk=
 github.com/chessfinder/chessfinder-faster-backend/src_go/details/batcher v0.0.0-20231013195809-b1378607bcce h1:7sIT8JwtonBP3mPC3ASllKx6bQTXHGyLLs9clTXaWhs=
 github.com/chessfinder/chessfinder-faster-backend/src_go/details/batcher v0.0.0-20231013195809-b1378607bcce/go.mod h1:fGtkWP5WgdsmBuaN3DXCpgwbRThgcorNhu0W5uCn8+M=
-github.com/chessfinder/chessfinder-faster-backend/src_go/details/notification v0.0.0-20240510185810-997e0d0d70fb h1:YzkvkWLFLwjlUN3HXkjBFNwoGTw9XmFa2aInUfXqCN4=
-github.com/chessfinder/chessfinder-faster-backend/src_go/details/notification v0.0.0-20240510185810-997e0d0d70fb/go.mod h1:oquM4wUCVnS5XXyHfD6SZdZaDLqiFIiERmeB5sQqtt8=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=

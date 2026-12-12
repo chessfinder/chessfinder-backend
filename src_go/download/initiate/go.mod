@@ -46,4 +46,6 @@ replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/metrics
 
 replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/logging => ../../details/logging
 
+replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/notification => ../../details/notification
+
 replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/zulu => ../../details/zulu

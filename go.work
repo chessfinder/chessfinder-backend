@@ -17,3 +17,7 @@ use (
   ./src_go/search/initiate
   ./src_go/search/process
 )
+
+replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/notification => ./src_go/details/notification
+
+replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/metrics => ./src_go/details/metrics
