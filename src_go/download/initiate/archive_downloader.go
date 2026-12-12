@@ -16,6 +16,7 @@ import (
 	"github.com/aws/aws-sdk-go/service/dynamodb"
 	"github.com/aws/aws-sdk-go/service/sqs"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/api"
+	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/chessdotcom"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/archives"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/parallel_downloads"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/logging"
@@ -58,7 +59,7 @@ func (downloader *ArchiveDownloader) DownloadArchiveAndDistributeDownloadGameCom
 	dynamodbClient := dynamodb.New(awsSession)
 	sqsClient := sqs.New(awsSession)
 	cloudWatchClient := cloudwatch.New(awsSession)
-	chessDotComClient := &http.Client{}
+	chessDotComClient := chessdotcom.NewClient()
 
 	method := event.RequestContext.HTTP.Method
 	path := event.RequestContext.HTTP.Path

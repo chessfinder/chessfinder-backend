@@ -72,7 +72,7 @@ Resources:
           Type: SQS
       Timeout: 900
       Architectures: ["arm64"]
-      Runtime: "provided.al2"
+      Runtime: "provided.al2023"
       CodeUri: ../src_go/download/process/process.zip
       Handler: bootstrap
       Environment:
@@ -109,7 +109,7 @@ Resources:
           Type: SQS
       Timeout: 900
       Architectures: ["x86_64"]
-      Runtime: "provided.al2"
+      Runtime: "provided.al2023"
       CodeUri: ../src_go/search/process/process.zip
       Handler: bootstrap
       Environment:
