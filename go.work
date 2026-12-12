@@ -18,6 +18,6 @@ use (
   ./src_go/search/process
 )
 
-replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/notification => ./src_go/details/notification
+replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/notification v0.0.0-20240510185810-997e0d0d70fb => ./src_go/details/notification
 
-replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/metrics => ./src_go/details/metrics
+replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/metrics v0.0.0-20240510185810-997e0d0d70fb => ./src_go/details/metrics
