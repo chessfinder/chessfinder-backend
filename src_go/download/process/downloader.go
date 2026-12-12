@@ -12,6 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go/aws/session"
 	"github.com/aws/aws-sdk-go/service/cloudwatch"
 	"github.com/aws/aws-sdk-go/service/dynamodb"
+	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/chessdotcom"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/archives"
 	"github.com/chessfinder/chessfinder-faster-backend/src_go/details/db/games"
@@ -53,7 +54,7 @@ func (downloader *GameDownloader) ProcessSingle(
 		return
 	}
 	dynamodbClient := dynamodb.New(awsSession)
-	chessDotComClient := &http.Client{}
+	chessDotComClient := chessdotcom.NewClient()
 	cloudWatchClient := cloudwatch.New(awsSession)
 
 	postman := notification.NewPostman(awsSession, downloader.notificationTopicArn)

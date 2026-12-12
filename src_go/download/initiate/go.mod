@@ -7,6 +7,7 @@ require (
 	github.com/aws/aws-sdk-go v1.50.28
 	github.com/chessfinder/chessfinder-faster-backend/src_go/details/api v0.0.0-20230921201148-2f6c15cfb0c9
 	github.com/chessfinder/chessfinder-faster-backend/src_go/details/batcher v0.0.0-00010101000000-000000000000 // indirect
+	github.com/chessfinder/chessfinder-faster-backend/src_go/details/chessdotcom v0.0.0-00010101000000-000000000000
 	github.com/chessfinder/chessfinder-faster-backend/src_go/details/db v0.0.0-00010101000000-000000000000
 	github.com/chessfinder/chessfinder-faster-backend/src_go/details/logging v0.0.0-00010101000000-000000000000
 	github.com/chessfinder/chessfinder-faster-backend/src_go/details/metrics v0.0.0-00010101000000-000000000000
@@ -33,6 +34,8 @@ require (
 
 replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/api => ../../details/api
 
+replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/chessdotcom => ../../details/chessdotcom
+
 replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/queue => ../../details/queue
 
 replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/batcher => ../../details/batcher
@@ -42,5 +45,7 @@ replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/db => .
 replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/metrics => ../../details/metrics
 
 replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/logging => ../../details/logging
+
+replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/notification => ../../details/notification
 
 replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/zulu => ../../details/zulu

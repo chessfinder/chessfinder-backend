@@ -19,7 +19,7 @@ Resources:
       FunctionName: !Sub "${TheStackName}-ChessfinderSearchCore"
       Timeout: 29
       MemorySize: 1024
-      Runtime: java17
+      Runtime: java17.al2023
       CodeUri: ../target/scala-3.3.0/chessfinder-lambda.jar
       Handler: chessfinder.api.SearchLambda::handleRequest
       Role: !Ref 'ChessfinderLambdaRoleArn'
@@ -39,7 +39,7 @@ Resources:
       FunctionName: !Sub "${TheStackName}-ChessfinderValidationCore"
       Timeout: 29
       MemorySize: 1024
-      Runtime: java17
+      Runtime: java17.al2023
       CodeUri: ../target/scala-3.3.0/chessfinder-lambda.jar
       Handler: chessfinder.api.ValidationLambda::handleRequest
       Role: !Ref 'ChessfinderLambdaRoleArn'

@@ -108,7 +108,7 @@ Resources:
             PayloadFormatVersion: '2.0'
           Type: HttpApi
       Architectures: ["arm64"]
-      Runtime: "provided.al2"
+      Runtime: "provided.al2023"
       CodeUri: ../src_go/download/check_status/check_status.zip
       Handler: bootstrap
       Environment:
@@ -142,7 +142,7 @@ Resources:
             PayloadFormatVersion: '2.0'
           Type: HttpApi
       Architectures: ["arm64"]
-      Runtime: "provided.al2"
+      Runtime: "provided.al2023"
       CodeUri: ../src_go/download/initiate/initiate.zip
       Handler: bootstrap
       Environment:
@@ -184,7 +184,7 @@ Resources:
             PayloadFormatVersion: '2.0'
           Type: HttpApi
       Architectures: ["arm64"]
-      Runtime: "provided.al2"
+      Runtime: "provided.al2023"
       CodeUri: ../src_go/search/check_status/check_status.zip
       Handler: bootstrap
       Environment:
@@ -218,7 +218,7 @@ Resources:
             PayloadFormatVersion: '2.0'
           Type: HttpApi
       Architectures: ["x86_64"]
-      Runtime: "provided.al2"
+      Runtime: "provided.al2023"
       CodeUri: ../src_go/search/initiate/initiate.zip
       Handler: bootstrap
       Environment:

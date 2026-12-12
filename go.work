@@ -2,6 +2,7 @@ go 1.21.1
 
 use (
 	./src_go/details/api
+	./src_go/details/chessdotcom
 	./src_go/details/db
 	./src_go/details/queue
   ./src_go/details/batcher
@@ -16,3 +17,7 @@ use (
   ./src_go/search/initiate
   ./src_go/search/process
 )
+
+replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/notification v0.0.0-20240510185810-997e0d0d70fb => ./src_go/details/notification
+
+replace github.com/chessfinder/chessfinder-faster-backend/src_go/details/metrics v0.0.0-20240510185810-997e0d0d70fb => ./src_go/details/metrics

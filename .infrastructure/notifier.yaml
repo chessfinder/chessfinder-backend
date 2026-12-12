@@ -68,7 +68,7 @@ Resources:
           Type: SQS
       Timeout: 60
       Architectures: ["arm64"]
-      Runtime: "provided.al2"
+      Runtime: "provided.al2023"
       CodeUri: ../src_go/details/notification/subscriber/notification.zip
       Handler: bootstrap
       Environment:
